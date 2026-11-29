@@ -68,8 +68,8 @@ public class SeesawPermissionEvaluator implements PermissionEvaluator {
                     }
                 }
             } catch (RuntimeException e) {
-                logger.warn("역할 {}에 대한 권한 확인 중 오류 발생", roleName);
-                return false;
+                logger.error("역할 {}에 대한 권한 확인 중 오류 발생", roleName, e);
+                throw e;
             }
         }
         return false;
@@ -103,7 +103,11 @@ public class SeesawPermissionEvaluator implements PermissionEvaluator {
                 RoleResponse role = roleService.getRole(roleName);
 
                 // 역할 ID와 대상 ID로 권한 조회
-                PermissionResponse permissionByRoleId = roleService.getPermission(role.getId(), targetId.toString());
+                var matchingPermission = roleService.getPermission(role.getId(), targetId.toString());
+                if (matchingPermission.isEmpty()) {
+                    continue;
+                }
+                PermissionResponse permissionByRoleId = matchingPermission.get();
 
                 // 권한 마스크 비교
                 int permissionMask = permissionByRoleId.getMask();
@@ -114,8 +118,8 @@ public class SeesawPermissionEvaluator implements PermissionEvaluator {
                     return true;
                 }
             } catch (RuntimeException e) {
-                logger.warn("역할 {}에 대한 권한 확인 중 오류 발생", roleName);
-                return false;
+                logger.error("역할 {}에 대한 권한 확인 중 오류 발생", roleName, e);
+                throw e;
             }
         }
         return false;

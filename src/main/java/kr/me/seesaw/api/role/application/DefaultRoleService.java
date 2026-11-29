@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 
 @Transactional
 @RequiredArgsConstructor
@@ -58,11 +59,10 @@ public class DefaultRoleService implements RoleService {
 
     @Override
     @Transactional(readOnly = true)
-    public PermissionResponse getPermission(String roleId, String targetId) {
+    public Optional<PermissionResponse> getPermission(String roleId, String targetId) {
         logger.debug("상세 권한 조회: roleId={}, targetId={}", roleId, targetId);
-        Permission permission = permissionRepository.findByRoleIdAndTargetId(roleId, targetId)
-                .orElseThrow(NoSuchElementException::new);
-        return new PermissionResponse(permission);
+        return permissionRepository.findByRoleIdAndTargetId(roleId, targetId)
+                .map(PermissionResponse::new);
     }
 
 }

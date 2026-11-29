@@ -4,6 +4,7 @@ import kr.me.seesaw.api.permission.dto.PermissionResponse;
 import kr.me.seesaw.api.role.dto.RoleResponse;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface RoleService {
 
@@ -13,6 +14,6 @@ public interface RoleService {
 
     List<PermissionResponse> getPermissions(String roleId);
 
-    PermissionResponse getPermission(String roleId, String targetId);
+    Optional<PermissionResponse> getPermission(String roleId, String targetId);
 
 }
