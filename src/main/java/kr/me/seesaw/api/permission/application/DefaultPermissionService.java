@@ -5,6 +5,7 @@ import kr.me.seesaw.api.service.PermissionService;
 import kr.me.seesaw.core.domain.permission.Permission;
 import kr.me.seesaw.api.permission.dto.PermissionResponse;
 import kr.me.seesaw.core.domain.permission.PermissionRepository;
+import kr.me.seesaw.core.domain.role.RoleRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,6 +23,8 @@ public class DefaultPermissionService implements PermissionService {
 
     private final PermissionRepository permissionRepository;
 
+    private final RoleRepository roleRepository;
+
     @Override
     public List<PermissionResponse> getPermissionsByTargetId(String targetId) {
         logger.debug("대상별 권한 목록 조회: targetId={}", targetId);
@@ -34,6 +37,9 @@ public class DefaultPermissionService implements PermissionService {
     @Override
     public PermissionResponse savePermission(SavePermissionRequest command) {
         logger.info("권한 저장: command={}", command);
+        if (roleRepository.findAllByIdIn(List.of(command.getRoleId())).isEmpty()) {
+            throw new IllegalArgumentException("역할을 찾을 수 없습니다.");
+        }
         Permission permission = permissionRepository.findByRoleIdAndTargetId(command.getRoleId(), command.getTargetId())
                 .map(existingPermissions -> {
                     existingPermissions.setTargetId(command.getTargetId());

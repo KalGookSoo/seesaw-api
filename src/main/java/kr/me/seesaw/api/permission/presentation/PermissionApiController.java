@@ -9,6 +9,7 @@ import kr.me.seesaw.api.service.PermissionService;
 import kr.me.seesaw.core.support.pattern.PatternMatcher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,12 +24,14 @@ public class PermissionApiController {
 
     private final PermissionService permissionService;
 
+    @PreAuthorize("isAuthenticated() and @siteAuthorizationService.hasManagerRoleForCategory(#targetId)")
     @GetMapping
     public ResponseEntity<Map<String, List<PermissionResponse>>> getPermissionsByTargetId(@RequestParam("targetId") @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String targetId) {
         List<PermissionResponse> permissions = permissionService.getPermissionsByTargetId(targetId);
         return ResponseEntity.ok(Map.of("permissions", permissions));
     }
 
+    @PreAuthorize("isAuthenticated() and @siteAuthorizationService.hasManagerRoleForCategory(#command.targetId)")
     @PostMapping
     public ResponseEntity<Map<String, PermissionResponse>> savePermission(@Valid @RequestBody SavePermissionRequest command) {
         PermissionResponse permission = permissionService.savePermission(command);

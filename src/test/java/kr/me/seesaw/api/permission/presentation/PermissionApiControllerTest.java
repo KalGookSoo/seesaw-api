@@ -9,6 +9,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.TestConstructor;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -36,10 +37,11 @@ class PermissionApiControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "manager", roles = "MANAGER")
     @DisplayName("권한 목록 조회 요청 성공 시 200 응답 코드를 반환합니다.")
     void getAllPermissionsShouldReturnOk() throws Exception {
         // given
-        List<Category> categories = entityManager.createQuery("SELECT c FROM Category c", Category.class).getResultList();
+        List<Category> categories = entityManager.createQuery("SELECT c FROM Category c WHERE c.name = '자유'", Category.class).getResultList();
 
         // when & then
         mockMvc.perform(MockMvcRequestBuilders.get("/api/permissions?targetId=" + categories.get(0).getId()))
