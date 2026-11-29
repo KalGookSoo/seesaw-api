@@ -69,7 +69,7 @@ public class SeesawPermissionEvaluator implements PermissionEvaluator {
                 }
             } catch (RuntimeException e) {
                 logger.error("역할 {}에 대한 권한 확인 중 오류 발생", roleName, e);
-                throw e;
+                return false;
             }
         }
         return false;
@@ -119,7 +119,7 @@ public class SeesawPermissionEvaluator implements PermissionEvaluator {
                 }
             } catch (RuntimeException e) {
                 logger.error("역할 {}에 대한 권한 확인 중 오류 발생", roleName, e);
-                throw e;
+                return false;
             }
         }
         return false;
