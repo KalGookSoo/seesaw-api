@@ -41,11 +41,11 @@ public class SiteAuthorizationService {
     private final SystemAdministratorRepository systemAdministratorRepository;
 
     public boolean hasRoleForSite(String siteId) {
-        return hasRoleForSite(siteId, List.of(RoleName.ROLE_USER, RoleName.ROLE_MANAGER, RoleName.ROLE_ADMIN));
+        return hasRoleForSite(siteId, List.of(RoleName.ROLE_USER, RoleName.ROLE_MANAGER));
     }
 
     public boolean hasManagerRoleForSite(String siteId) {
-        return hasRoleForSite(siteId, List.of(RoleName.ROLE_ADMIN, RoleName.ROLE_MANAGER));
+        return hasRoleForSite(siteId, List.of(RoleName.ROLE_MANAGER));
     }
 
     public boolean hasManagerRoleForCategory(String categoryId) {
@@ -114,7 +114,7 @@ public class SiteAuthorizationService {
             return false;
         }
 
-        if (authentication.getAuthorities().stream().anyMatch(authority -> RoleName.ROLE_ADMIN.name().equals(authority.getAuthority()))
+        if (!webToken && authentication.getAuthorities().stream().anyMatch(authority -> RoleName.ROLE_ADMIN.name().equals(authority.getAuthority()))
                 && systemAdministratorRepository.existsByUserId(user.getId())) {
             return true;
         }

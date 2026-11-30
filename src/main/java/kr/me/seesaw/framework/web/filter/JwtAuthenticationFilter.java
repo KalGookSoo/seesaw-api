@@ -7,6 +7,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import kr.me.seesaw.framework.security.JwtTokenProvider;
+import kr.me.seesaw.api.security.application.SystemAdministratorService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,6 +19,7 @@ import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.method.HandlerMethod;
@@ -44,6 +46,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final ObjectMapper objectMapper;
 
+    private final SystemAdministratorService systemAdministratorService;
+
     @Override
     protected void doFilterInternal(
             @NonNull HttpServletRequest request,
@@ -56,6 +60,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             try {
                 logger.debug("JWT 인증 시도");
                 Authentication authentication = jwtTokenProvider.validateTokenAndGetAuthentication(token);
+                boolean admin = authentication.getAuthorities().stream()
+                        .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+                boolean backoffice = authentication.getAuthorities().stream()
+                        .anyMatch(authority -> "TOKEN_PURPOSE_BACKOFFICE".equals(authority.getAuthority()));
+                if (admin && (!backoffice || !systemAdministratorService.isSystemAdministrator(authentication.getName()))) {
+                    throw new BadCredentialsException("최고관리자 권한이 유효하지 않습니다.");
+                }
                 SecurityContextHolder.getContext().setAuthentication(authentication);
                 logger.debug("JWT 인증 성공: principal={}", authentication.getName());
             } catch (AuthenticationException e) {
@@ -93,6 +104,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
+        if (request.getServletPath().startsWith("/actuator/")) {
+            return false;
+        }
         try {
             HandlerExecutionChain handlerExecutionChain = requestMappingHandlerMapping.getHandler(request);
             if (handlerExecutionChain == null) {

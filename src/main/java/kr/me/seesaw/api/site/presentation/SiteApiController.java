@@ -31,7 +31,7 @@ public class SiteApiController {
 
     private final PrincipalProvider principalProvider;
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and hasAnyRole('ADMIN', 'MANAGER')")
     @GetMapping
     public ResponseEntity<List<SiteResponse>> getOwnSites() {
         String username = principalProvider.getAuthentication().getName();
@@ -39,7 +39,7 @@ public class SiteApiController {
         return ResponseEntity.ok(sites);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and hasAnyRole('ADMIN', 'MANAGER')")
     @PostMapping
     public ResponseEntity<SiteResponse> createSite(@Valid CreateSiteRequest command) throws IOException {
         SiteResponse site = siteService.createSite(command);

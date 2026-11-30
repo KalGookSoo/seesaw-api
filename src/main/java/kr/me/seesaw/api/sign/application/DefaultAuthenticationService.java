@@ -225,6 +225,7 @@ public class DefaultAuthenticationService implements AuthenticationService {
                 .toList();
         List<Role> roles = roleRepository.findAllByIdIn(roleIds);
         Set<RoleResponse> roleModels = roles.stream()
+                .filter(role -> !role.has(RoleName.ROLE_ADMIN))
                 .map(RoleResponse::new)
                 .collect(Collectors.toSet());
 

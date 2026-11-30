@@ -44,6 +44,10 @@ public class SeesawPermissionEvaluator implements PermissionEvaluator {
         for (GrantedAuthority authority : authorities) {
             String roleName = authority.getAuthority();
 
+            if (!roleName.startsWith("ROLE_")) {
+                continue;
+            }
+
             try {
                 // 역할 이름으로 역할 조회
                 RoleResponse role = roleService.getRole(roleName);
@@ -97,6 +101,10 @@ public class SeesawPermissionEvaluator implements PermissionEvaluator {
         // 사용자의 각 역할에 대해 권한 확인
         for (GrantedAuthority authority : authorities) {
             String roleName = authority.getAuthority();
+
+            if (!roleName.startsWith("ROLE_")) {
+                continue;
+            }
 
             try {
                 // 역할 이름으로 역할 조회

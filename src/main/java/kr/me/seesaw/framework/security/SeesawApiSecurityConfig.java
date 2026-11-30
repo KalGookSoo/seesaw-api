@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import kr.me.seesaw.framework.context.properties.SeesawApiProperties;
 import kr.me.seesaw.framework.web.filter.JwtAuthenticationFilter;
+import kr.me.seesaw.api.security.application.SystemAdministratorService;
 import kr.me.seesaw.api.role.RoleService;
 import kr.me.seesaw.core.support.audit.IpAddressExtractor;
 import kr.me.seesaw.core.support.audit.ServletIpAddressExtractor;
@@ -75,8 +76,8 @@ public class SeesawApiSecurityConfig {
     }
 
     @Bean
-    public JwtAuthenticationFilter jwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, RequestMappingHandlerMapping requestMappingHandlerMapping, ObjectMapper objectMapper) {
-        return new JwtAuthenticationFilter(jwtTokenProvider, requestMappingHandlerMapping, objectMapper);
+    public JwtAuthenticationFilter jwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, RequestMappingHandlerMapping requestMappingHandlerMapping, ObjectMapper objectMapper, SystemAdministratorService systemAdministratorService) {
+        return new JwtAuthenticationFilter(jwtTokenProvider, requestMappingHandlerMapping, objectMapper, systemAdministratorService);
     }
 
     @Bean
@@ -127,7 +128,9 @@ public class SeesawApiSecurityConfig {
         config.requestMatchers(new AntPathRequestMatcher("/favicon.png")).permitAll()
                 .requestMatchers(new AntPathRequestMatcher("/actuator/info")).permitAll()
                 .requestMatchers(new AntPathRequestMatcher("/actuator/health")).permitAll()
-                .requestMatchers(new AntPathRequestMatcher("/actuator/**")).hasRole("ADMIN")
+                .requestMatchers(new AntPathRequestMatcher("/actuator/**")).access(org.springframework.security.authorization.AuthorizationManagers.allOf(
+                        org.springframework.security.authorization.AuthorityAuthorizationManager.hasRole("ADMIN"),
+                        org.springframework.security.authorization.AuthorityAuthorizationManager.hasAuthority("TOKEN_PURPOSE_BACKOFFICE")))
                 .anyRequest()
                 .permitAll();
     }
