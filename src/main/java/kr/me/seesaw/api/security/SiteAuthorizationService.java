@@ -11,6 +11,7 @@ import kr.me.seesaw.core.domain.event.EventRepository;
 import kr.me.seesaw.core.domain.reply.ReplyRepository;
 import kr.me.seesaw.core.domain.role.RoleName;
 import kr.me.seesaw.core.domain.site.SiteRepository;
+import kr.me.seesaw.core.domain.systemadministrator.SystemAdministratorRepository;
 import kr.me.seesaw.core.domain.user.User;
 import kr.me.seesaw.core.domain.user.UserRepository;
 import kr.me.seesaw.core.support.authentication.PrincipalProvider;
@@ -37,6 +38,7 @@ public class SiteAuthorizationService {
     private final AttachmentRepository attachmentRepository;
     private final ReplyRepository replyRepository;
     private final EventRepository eventRepository;
+    private final SystemAdministratorRepository systemAdministratorRepository;
 
     public boolean hasRoleForSite(String siteId) {
         return hasRoleForSite(siteId, List.of(RoleName.ROLE_USER, RoleName.ROLE_MANAGER, RoleName.ROLE_ADMIN));
@@ -104,6 +106,11 @@ public class SiteAuthorizationService {
         User user = userRepository.findByUsername(authentication.getName()).orElse(null);
         if (user == null) {
             return false;
+        }
+
+        if (authentication.getAuthorities().stream().anyMatch(authority -> RoleName.ROLE_ADMIN.name().equals(authority.getAuthority()))
+                && systemAdministratorRepository.existsByUserId(user.getId())) {
+            return true;
         }
 
         return roleMappingRepository.findAllByUserIdAndSiteId(user.getId(), siteId)
