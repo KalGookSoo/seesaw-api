@@ -103,6 +103,12 @@ public class SiteAuthorizationService {
             return false;
         }
 
+        boolean webToken = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "TOKEN_PURPOSE_WEB".equals(authority.getAuthority()));
+        if (webToken && !siteId.equals(authentication.getDetails())) {
+            return false;
+        }
+
         User user = userRepository.findByUsername(authentication.getName()).orElse(null);
         if (user == null) {
             return false;

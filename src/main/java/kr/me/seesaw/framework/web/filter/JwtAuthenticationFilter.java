@@ -54,7 +54,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (token != null) {
             try {
-                logger.debug("JWT 인증 시도: token={}", token);
+                logger.debug("JWT 인증 시도");
                 Authentication authentication = jwtTokenProvider.validateTokenAndGetAuthentication(token);
                 SecurityContextHolder.getContext().setAuthentication(authentication);
                 logger.debug("JWT 인증 성공: principal={}", authentication.getName());

@@ -3,6 +3,8 @@ package kr.me.seesaw.api.sign.application;
 import kr.me.seesaw.api.sign.dto.SignInRequest;
 import kr.me.seesaw.api.sign.AuthenticationService;
 import kr.me.seesaw.core.domain.role.Role;
+import kr.me.seesaw.core.domain.role.RoleName;
+import kr.me.seesaw.core.domain.systemadministrator.SystemAdministratorRepository;
 import kr.me.seesaw.core.domain.mapping.RoleMapping;
 import kr.me.seesaw.core.domain.user.User;
 import kr.me.seesaw.api.security.dto.AuthenticatedUserResponse;
@@ -47,6 +49,8 @@ public class DefaultAuthenticationService implements AuthenticationService {
     private final PasswordEncoder passwordEncoder;
 
     private final PrincipalProvider principalProvider;
+
+    private final SystemAdministratorRepository systemAdministratorRepository;
 
     /**
      * 사용자 로그인을 처리합니다.
@@ -95,9 +99,12 @@ public class DefaultAuthenticationService implements AuthenticationService {
     @Override
     public JsonWebToken refreshToken(String refreshToken) {
         logger.info("토큰 재발급 요청");
-        String username = jwtTokenProvider.validateRefreshToken(refreshToken);
-        UserPrincipal userPrincipal = loadUserPrincipal(username);
-        return jwtTokenProvider.generateTokenInfo(userPrincipal);
+        JwtTokenProvider.RefreshContext context = jwtTokenProvider.validateRefreshToken(refreshToken);
+        User user = userRepository.findByUsername(context.username())
+                .orElseThrow(() -> new BadCredentialsException("해당 계정이 존재하지 않습니다."));
+        UserPrincipal userPrincipal = context.purpose() == JwtTokenProvider.Purpose.WEB
+                ? createUserPrincipal(user, context.siteId()) : createUserPrincipal(user);
+        return jwtTokenProvider.generateTokenInfo(userPrincipal, context.purpose(), context.siteId());
     }
 
     /**
@@ -128,7 +135,7 @@ public class DefaultAuthenticationService implements AuthenticationService {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new BadCredentialsException("사용자명 또는 패스워드가 일치하지 않습니다"));
         UserPrincipal userPrincipal = createUserPrincipal(user, siteId);
-        return jwtTokenProvider.generateTokenInfo(userPrincipal);
+        return jwtTokenProvider.generateTokenInfo(userPrincipal, JwtTokenProvider.Purpose.WEB, siteId);
     }
 
     /**
@@ -188,9 +195,13 @@ public class DefaultAuthenticationService implements AuthenticationService {
                 .toList();
         List<Role> roles = roleRepository.findAllByIdIn(roleIds);
         Set<RoleResponse> roleModels = roles.stream()
+                .filter(role -> !role.has(RoleName.ROLE_ADMIN))
                 .map(RoleResponse::new)
                 .collect(Collectors.toSet());
 
+        if (systemAdministratorRepository.existsByUserId(user.getId())) {
+            roleModels.add(new RoleResponse(RoleName.ROLE_ADMIN.name(), "최고관리자"));
+        }
         UserResponse userModel = new UserResponse(user);
         roleModels.forEach(userModel::addRole);
 

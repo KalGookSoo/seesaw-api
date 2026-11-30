@@ -24,6 +24,10 @@ public class JwtTokenProvider {
 
     private final String secretKey;
 
+    public enum Purpose { WEB, BACKOFFICE }
+
+    public record RefreshContext(String username, Purpose purpose, String siteId) {}
+
     // 액세스 토큰 만료 시간: 1시간
     private static final long ACCESS_TOKEN_EXPIRATION = 1000 * 60 * 60;
 
@@ -41,19 +45,31 @@ public class JwtTokenProvider {
                 .stream()
                 .map(GrantedAuthority::getAuthority)
                 .toList();
-        return generateTokenInfo(userPrincipal.getUsername(), userPrincipal.getUser().getId(), authorities);
+        return generateTokenInfo(userPrincipal.getUsername(), userPrincipal.getUser().getId(), authorities, Purpose.BACKOFFICE, null);
     }
 
     public JsonWebToken generateTokenInfo(String username, String userId, Collection<String> authorities) {
-        String accessToken = generateAccessToken(username, userId, authorities);
-        String refreshToken = generateRefreshToken(username);
+        return generateTokenInfo(username, userId, authorities, Purpose.BACKOFFICE, null);
+    }
+
+    public JsonWebToken generateTokenInfo(UserPrincipal principal, Purpose purpose, String siteId) {
+        Collection<String> authorities = principal.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList();
+        return generateTokenInfo(principal.getUsername(), principal.getUser().getId(), authorities, purpose, siteId);
+    }
+
+    public JsonWebToken generateTokenInfo(String username, String userId, Collection<String> authorities, Purpose purpose, String siteId) {
+        if (purpose == null || (purpose == Purpose.WEB && (siteId == null || siteId.isBlank()))) {
+            throw new IllegalArgumentException("토큰 용도 또는 사이트가 올바르지 않습니다.");
+        }
+        String accessToken = generateAccessToken(username, userId, authorities, purpose, siteId);
+        String refreshToken = generateRefreshToken(username, purpose, siteId);
         return new JsonWebToken(accessToken, refreshToken, ACCESS_TOKEN_EXPIRATION);
     }
 
     /**
      * 계정 인증 주체 정보를 암호화한 액세스 토큰을 반환합니다.
      */
-    private String generateAccessToken(String username, String userId, Collection<String> authorities) {
+    private String generateAccessToken(String username, String userId, Collection<String> authorities, Purpose purpose, String siteId) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + ACCESS_TOKEN_EXPIRATION);
         SecretKey secretKey = Keys.hmacShaKeyFor(this.secretKey.getBytes(StandardCharsets.UTF_8));
@@ -62,6 +78,9 @@ public class JwtTokenProvider {
                 .setSubject(username)
                 .claim("userId", userId)
                 .claim("authorities", authorities)
+                .claim("tokenType", "ACCESS")
+                .claim("purpose", purpose.name())
+                .claim("siteId", siteId)
                 .setIssuedAt(now)
                 .setExpiration(expiryDate)
                 .signWith(secretKey, SignatureAlgorithm.HS256)
@@ -71,7 +90,7 @@ public class JwtTokenProvider {
     /**
      * 리프레시 토큰을 생성합니다.
      */
-    private String generateRefreshToken(String username) {
+    private String generateRefreshToken(String username, Purpose purpose, String siteId) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + REFRESH_TOKEN_EXPIRATION);
         SecretKey secretKey = Keys.hmacShaKeyFor(this.secretKey.getBytes(StandardCharsets.UTF_8));
@@ -79,6 +98,9 @@ public class JwtTokenProvider {
         return Jwts.builder()
                 .setSubject(username)
                 .setId(UUID.randomUUID().toString()) // 토큰 ID 설정
+                .claim("tokenType", "REFRESH")
+                .claim("purpose", purpose.name())
+                .claim("siteId", siteId)
                 .setIssuedAt(now)
                 .setExpiration(expiryDate)
                 .signWith(secretKey, SignatureAlgorithm.HS256)
@@ -91,7 +113,7 @@ public class JwtTokenProvider {
      * @param refreshToken 리프레시 토큰
      * @return 사용자명
      */
-    public String validateRefreshToken(String refreshToken) {
+    public RefreshContext validateRefreshToken(String refreshToken) {
         try {
             SecretKey key = Keys.hmacShaKeyFor(this.secretKey.getBytes(StandardCharsets.UTF_8));
 
@@ -101,7 +123,8 @@ public class JwtTokenProvider {
                     .parseClaimsJws(refreshToken)
                     .getBody();
 
-            return claims.getSubject();
+            Purpose purpose = validateClaims(claims, "REFRESH");
+            return new RefreshContext(claims.getSubject(), purpose, claims.get("siteId", String.class));
         } catch (SignatureException e) {
             throw new BadCredentialsException("유효하지 않은 JWT 서명입니다.");
         } catch (MalformedJwtException e) {
@@ -131,6 +154,7 @@ public class JwtTokenProvider {
                     .parseClaimsJws(token)
                     .getBody();
 
+            Purpose purpose = validateClaims(claims, "ACCESS");
             String username = claims.getSubject();
             List<?> authoritiesList = claims.get("authorities", List.class);
 
@@ -138,8 +162,12 @@ public class JwtTokenProvider {
                     .map(authority -> new SimpleGrantedAuthority(authority.toString()))
                     .collect(Collectors.toList());
 
+            authorities.add(new SimpleGrantedAuthority("TOKEN_PURPOSE_" + purpose.name()));
+
             // 인증된 사용자 정보를 담은 Authentication 객체 생성
-            return new UsernamePasswordAuthenticationToken(username, null, authorities);
+            UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(username, null, authorities);
+            authentication.setDetails(claims.get("siteId", String.class));
+            return authentication;
         } catch (SignatureException e) {
             throw new BadCredentialsException("유효하지 않은 JWT 서명입니다.");
         } catch (MalformedJwtException e) {
@@ -150,6 +178,24 @@ public class JwtTokenProvider {
             throw new BadCredentialsException("지원되지 않는 JWT 토큰입니다.");
         } catch (IllegalArgumentException e) {
             throw new BadCredentialsException("JWT 토큰이 비어있습니다.");
+        }
+    }
+
+    private Purpose validateClaims(Claims claims, String expectedType) {
+        String type = claims.get("tokenType", String.class);
+        String purposeValue = claims.get("purpose", String.class);
+        if (!expectedType.equals(type) || purposeValue == null || claims.getSubject() == null) {
+            throw new BadCredentialsException("토큰 종류 또는 용도가 올바르지 않습니다.");
+        }
+        try {
+            Purpose purpose = Purpose.valueOf(purposeValue);
+            String siteId = claims.get("siteId", String.class);
+            if (purpose == Purpose.WEB && (siteId == null || siteId.isBlank())) {
+                throw new BadCredentialsException("웹 토큰에 사이트 정보가 없습니다.");
+            }
+            return purpose;
+        } catch (IllegalArgumentException ex) {
+            throw new BadCredentialsException("토큰 용도가 올바르지 않습니다.");
         }
     }
 

@@ -3,6 +3,7 @@ package kr.me.seesaw.api.sign.application;
 import kr.me.seesaw.api.security.dto.JsonWebToken;
 import kr.me.seesaw.core.domain.mapping.RoleMapping;
 import kr.me.seesaw.core.domain.role.Role;
+import kr.me.seesaw.core.domain.systemadministrator.SystemAdministratorRepository;
 import kr.me.seesaw.core.domain.role.RoleName;
 import kr.me.seesaw.core.domain.role.RoleRepository;
 import kr.me.seesaw.core.domain.site.Site;
@@ -46,6 +47,9 @@ class DefaultAuthenticationServiceTest {
     @Mock
     private PrincipalProvider principalProvider;
 
+    @Mock
+    private SystemAdministratorRepository systemAdministratorRepository;
+
     @Test
     void issueTokenWithSiteIdShouldOnlyIncludeRoleForThatSite() {
         DefaultAuthenticationService service = createService();
@@ -77,13 +81,13 @@ class DefaultAuthenticationServiceTest {
 
         when(userRepository.findByUsername("tester")).thenReturn(Optional.of(user));
         when(roleRepository.findAllByIdIn(List.of("role-a"))).thenReturn(List.of(roleForSiteA));
-        when(jwtTokenProvider.generateTokenInfo(any(UserPrincipal.class)))
+        when(jwtTokenProvider.generateTokenInfo(any(UserPrincipal.class), eq(JwtTokenProvider.Purpose.WEB), eq("site-a")))
                 .thenReturn(new JsonWebToken("access-token", "refresh-token", 3600));
 
         JsonWebToken result = service.issueToken("tester", "site-a");
 
         ArgumentCaptor<UserPrincipal> principalCaptor = ArgumentCaptor.forClass(UserPrincipal.class);
-        verify(jwtTokenProvider).generateTokenInfo(principalCaptor.capture());
+        verify(jwtTokenProvider).generateTokenInfo(principalCaptor.capture(), eq(JwtTokenProvider.Purpose.WEB), eq("site-a"));
         assertThat(principalCaptor.getValue().getAuthorities())
                 .extracting("authority")
                 .containsExactly(RoleName.ROLE_USER.name());
@@ -100,7 +104,7 @@ class DefaultAuthenticationServiceTest {
     }
 
     private DefaultAuthenticationService createService() {
-        return new DefaultAuthenticationService(userRepository, roleRepository, jwtTokenProvider, passwordEncoder, principalProvider);
+        return new DefaultAuthenticationService(userRepository, roleRepository, jwtTokenProvider, passwordEncoder, principalProvider, systemAdministratorRepository);
     }
 
 }
