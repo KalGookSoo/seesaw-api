@@ -1,6 +1,10 @@
 package kr.me.seesaw.api.sign.presentation;
 
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import kr.me.seesaw.api.sign.application.BackofficePasswordService;
+import kr.me.seesaw.api.sign.dto.ChangePasswordRequest;
+import org.springframework.security.core.Authentication;
 import jakarta.validation.Valid;
 import kr.me.seesaw.api.security.dto.AuthenticatedUserResponse;
 import kr.me.seesaw.api.security.dto.JsonWebToken;
@@ -33,6 +37,17 @@ public class SignApiController {
     private final AuthenticationService authenticationService;
 
     private final NaverAccessTokenService naverAccessTokenService;
+
+    private final BackofficePasswordService backofficePasswordService;
+
+    @PreAuthorize("isAuthenticated() and hasAuthority('TOKEN_PURPOSE_BACKOFFICE')")
+    @PostMapping("/password/change")
+    public ResponseEntity<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request, Authentication authentication, HttpServletRequest servletRequest) {
+        Long version = (Long) servletRequest.getAttribute(JwtAuthenticationFilter.BACKOFFICE_VERSION_ATTRIBUTE);
+        if (version == null) throw new org.springframework.security.authentication.BadCredentialsException("인증이 만료되었습니다.");
+        backofficePasswordService.changePassword(authentication.getName(), version, request);
+        return ResponseEntity.noContent().build();
+    }
 
     @PostMapping("/sign-in")
     public ResponseEntity<JsonWebToken> signIn(@Valid @RequestBody SignInRequest command, HttpServletResponse response) {

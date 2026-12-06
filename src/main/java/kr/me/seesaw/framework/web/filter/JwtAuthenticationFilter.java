@@ -1,6 +1,7 @@
 package kr.me.seesaw.framework.web.filter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import kr.me.seesaw.api.sign.application.BackofficePasswordService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -36,6 +37,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
+    public static final String BACKOFFICE_VERSION_ATTRIBUTE = "seesaw.backofficeTokenVersion";
+
     public static final String ACCESS_TOKEN_COOKIE_NAME = "SEESAW_ACCESS_TOKEN";
 
     public static final String REFRESH_TOKEN_COOKIE_NAME = "SEESAW_REFRESH_TOKEN";
@@ -47,6 +50,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final ObjectMapper objectMapper;
 
     private final SystemAdministratorService systemAdministratorService;
+
+    private final BackofficePasswordService backofficePasswordService;
 
     @Override
     protected void doFilterInternal(
@@ -64,6 +69,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
                 boolean backoffice = authentication.getAuthorities().stream()
                         .anyMatch(authority -> "TOKEN_PURPOSE_BACKOFFICE".equals(authority.getAuthority()));
+                if (backoffice) {
+                    long version = jwtTokenProvider.getBackofficeVersion(token);
+                    backofficePasswordService.validateVersion(authentication.getName(), version);
+                    request.setAttribute(BACKOFFICE_VERSION_ATTRIBUTE, version);
+                }
                 if (admin && (!backoffice || !systemAdministratorService.isSystemAdministrator(authentication.getName()))) {
                     throw new BadCredentialsException("최고관리자 권한이 유효하지 않습니다.");
                 }

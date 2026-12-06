@@ -20,7 +20,7 @@ class JwtTokenProviderTest {
     void 웹_토큰은_용도와_사이트를_유지하고_토큰_종류를_검증한다() {
         var token = provider.generateTokenInfo("user", "id", List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, "site-a");
         assertThat(provider.validateRefreshToken(token.refreshToken()))
-                .isEqualTo(new JwtTokenProvider.RefreshContext("user", JwtTokenProvider.Purpose.WEB, "site-a"));
+                .isEqualTo(new JwtTokenProvider.RefreshContext("user", JwtTokenProvider.Purpose.WEB, "site-a", null));
         assertThat(provider.validateTokenAndGetAuthentication(token.accessToken()).getAuthorities())
                 .extracting("authority").contains("ROLE_USER", "TOKEN_PURPOSE_WEB");
         assertThat(provider.validateTokenAndGetAuthentication(token.accessToken()).getDetails()).isEqualTo("site-a");

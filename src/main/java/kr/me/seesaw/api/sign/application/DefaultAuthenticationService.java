@@ -95,13 +95,17 @@ public class DefaultAuthenticationService implements AuthenticationService {
      * @param refreshToken 리프레시 토큰
      * @return JsonWebToken
      */
-    @Transactional(readOnly = true)
+    @Transactional
     @Override
     public JsonWebToken refreshToken(String refreshToken) {
         logger.info("토큰 재발급 요청");
         JwtTokenProvider.RefreshContext context = jwtTokenProvider.validateRefreshToken(refreshToken);
-        User user = userRepository.findByUsername(context.username())
+        User user = (context.purpose() == JwtTokenProvider.Purpose.BACKOFFICE
+                ? userRepository.findByUsernameForUpdate(context.username()) : userRepository.findByUsername(context.username()))
                 .orElseThrow(() -> new BadCredentialsException("해당 계정이 존재하지 않습니다."));
+        if (context.purpose() == JwtTokenProvider.Purpose.BACKOFFICE && user.getBackofficeTokenVersion() != context.backofficeTokenVersion()) {
+            throw new BadCredentialsException("인증이 만료되었습니다.");
+        }
         UserPrincipal userPrincipal = context.purpose() == JwtTokenProvider.Purpose.WEB
                 ? createUserPrincipal(user, context.siteId()) : createUserPrincipal(user);
         return jwtTokenProvider.generateTokenInfo(userPrincipal, context.purpose(), context.siteId());

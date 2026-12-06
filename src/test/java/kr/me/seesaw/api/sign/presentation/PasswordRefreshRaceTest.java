@@ -1,0 +1,61 @@
+package kr.me.seesaw.api.sign.presentation;
+
+import kr.me.seesaw.core.domain.user.UserRepository;
+import kr.me.seesaw.framework.TestDataInitializerConfig;
+import kr.me.seesaw.framework.security.JwtTokenProvider;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.List;
+import java.util.concurrent.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+@ActiveProfiles("test")
+@AutoConfigureMockMvc
+@Import(TestDataInitializerConfig.class)
+@SpringBootTest
+@DirtiesContext
+class PasswordRefreshRaceTest {
+    @Autowired MockMvc mvc;
+    @Autowired UserRepository users;
+    @Autowired JwtTokenProvider tokens;
+    @Autowired PasswordEncoder encoder;
+    @Autowired TransactionTemplate transactions;
+
+    @Test
+    void 변경_트랜잭션과_경합한_이전_refresh는_새_버전을_발급받지_못한다() throws Exception {
+        var user = transactions.execute(status -> users.findByUsername("user").orElseThrow());
+        var oldToken = tokens.generateTokenInfo(user.getUsername(), user.getId(), List.of("ROLE_USER"));
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        CountDownLatch started = new CountDownLatch(1);
+        try {
+            Future<Integer> result = transactions.execute(status -> {
+                var locked = users.findByUsernameForUpdate("user").orElseThrow();
+                Future<Integer> refresh = executor.submit(() -> {
+                    started.countDown();
+                    return mvc.perform(post("/api/token/refresh").contentType("application/json")
+                            .content("{\"refreshToken\":\"" + oldToken.refreshToken() + "\"}")).andReturn().getResponse().getStatus();
+                });
+                try {
+                    if (!started.await(2, TimeUnit.SECONDS)) throw new AssertionError("refresh 시작 실패");
+                    try { refresh.get(300, TimeUnit.MILLISECONDS); throw new AssertionError("refresh가 잠금을 기다리지 않았습니다"); }
+                    catch (TimeoutException expected) { /* 변경 트랜잭션 종료까지 대기 */ }
+                    locked.changePassword(encoder.encode("next-pass"));
+                    locked.invalidateBackofficeTokens();
+                    return refresh;
+                } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new AssertionError(e); }
+                catch (ExecutionException e) { throw new AssertionError(e); }
+            });
+            assertThat(result.get(5, TimeUnit.SECONDS)).isEqualTo(401);
+        } finally { executor.shutdownNow(); }
+    }
+}

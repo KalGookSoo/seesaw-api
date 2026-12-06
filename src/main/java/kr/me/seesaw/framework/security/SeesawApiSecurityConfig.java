@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import kr.me.seesaw.framework.context.properties.SeesawApiProperties;
 import kr.me.seesaw.framework.web.filter.JwtAuthenticationFilter;
+import kr.me.seesaw.api.sign.application.BackofficePasswordService;
 import kr.me.seesaw.api.security.application.SystemAdministratorService;
 import kr.me.seesaw.api.role.RoleService;
 import kr.me.seesaw.core.support.audit.IpAddressExtractor;
@@ -76,8 +77,8 @@ public class SeesawApiSecurityConfig {
     }
 
     @Bean
-    public JwtAuthenticationFilter jwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, RequestMappingHandlerMapping requestMappingHandlerMapping, ObjectMapper objectMapper, SystemAdministratorService systemAdministratorService) {
-        return new JwtAuthenticationFilter(jwtTokenProvider, requestMappingHandlerMapping, objectMapper, systemAdministratorService);
+    public JwtAuthenticationFilter jwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, RequestMappingHandlerMapping requestMappingHandlerMapping, ObjectMapper objectMapper, SystemAdministratorService systemAdministratorService, BackofficePasswordService backofficePasswordService) {
+        return new JwtAuthenticationFilter(jwtTokenProvider, requestMappingHandlerMapping, objectMapper, systemAdministratorService, backofficePasswordService);
     }
 
     @Bean
