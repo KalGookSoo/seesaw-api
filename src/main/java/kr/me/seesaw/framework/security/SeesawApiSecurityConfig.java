@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import kr.me.seesaw.framework.context.properties.SeesawApiProperties;
 import kr.me.seesaw.framework.web.filter.JwtAuthenticationFilter;
+import kr.me.seesaw.framework.web.filter.BackofficeOriginFilter;
 import kr.me.seesaw.api.sign.application.BackofficePasswordService;
 import kr.me.seesaw.api.security.application.SystemAdministratorService;
 import kr.me.seesaw.api.role.RoleService;
@@ -95,6 +96,7 @@ public class SeesawApiSecurityConfig {
 
         // JWT 인증 필터 추가
         http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+        http.addFilterBefore(new BackofficeOriginFilter(seesawApiProperties), JwtAuthenticationFilter.class);
 
         return http.build();
     }

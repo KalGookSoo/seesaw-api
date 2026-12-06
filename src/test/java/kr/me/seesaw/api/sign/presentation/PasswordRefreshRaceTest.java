@@ -44,8 +44,8 @@ class PasswordRefreshRaceTest {
                 var locked = users.findByUsernameForUpdate("user").orElseThrow();
                 Future<Integer> refresh = executor.submit(() -> {
                     started.countDown();
-                    return mvc.perform(post("/api/token/refresh").contentType("application/json")
-                            .content("{\"refreshToken\":\"" + oldToken.refreshToken() + "\"}")).andReturn().getResponse().getStatus();
+                    return mvc.perform(post("/api/backoffice/token/refresh").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice")
+                            .cookie(new jakarta.servlet.http.Cookie("SEESAW_BACKOFFICE_REFRESH_TOKEN", oldToken.refreshToken()))).andReturn().getResponse().getStatus();
                 });
                 try {
                     if (!started.await(2, TimeUnit.SECONDS)) throw new AssertionError("refresh 시작 실패");

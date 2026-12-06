@@ -9,6 +9,7 @@ import kr.me.seesaw.api.sign.NaverAccessTokenService;
 import kr.me.seesaw.api.sign.dto.NaverAccessTokenRequest;
 import kr.me.seesaw.api.sign.dto.SignInRequest;
 import kr.me.seesaw.framework.web.filter.JwtAuthenticationFilter;
+import kr.me.seesaw.framework.security.JwtTokenProvider;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -50,6 +51,9 @@ class SignApiControllerTest {
     @MockitoBean
     private NaverAccessTokenService naverAccessTokenService;
 
+    @MockitoBean
+    private JwtTokenProvider tokenProvider;
+
     public SignApiControllerTest(MockMvc mockMvc, ObjectMapper objectMapper) {
         this.mockMvc = mockMvc;
         this.objectMapper = objectMapper;
@@ -76,10 +80,7 @@ class SignApiControllerTest {
                 .andExpect(jsonPath("$.expiresIn").value(3600))
                 .andReturn();
 
-        List<String> setCookieHeaders = result.getResponse().getHeaders("Set-Cookie");
-        assertThat(setCookieHeaders)
-                .anyMatch(cookie -> cookie.startsWith(JwtAuthenticationFilter.ACCESS_TOKEN_COOKIE_NAME + "=access-token") && cookie.contains("HttpOnly"))
-                .anyMatch(cookie -> cookie.startsWith(JwtAuthenticationFilter.REFRESH_TOKEN_COOKIE_NAME + "=refresh-token") && cookie.contains("HttpOnly"));
+        assertThat(result.getResponse().getHeaders("Set-Cookie")).isEmpty();
     }
 
     @Test
@@ -166,6 +167,7 @@ class SignApiControllerTest {
         JsonWebToken expectedToken = new JsonWebToken("new-access-token", "new-refresh-token", 3600);
 
         when(authenticationService.refreshToken(anyString())).thenReturn(expectedToken);
+        when(tokenProvider.validateRefreshToken(anyString())).thenReturn(new JwtTokenProvider.RefreshContext("user", JwtTokenProvider.Purpose.WEB, "site", null));
 
         // when & then
         mockMvc.perform(post("/api/token/refresh")
@@ -184,6 +186,7 @@ class SignApiControllerTest {
         // given
         TokenRefreshRequest command = new TokenRefreshRequest("invalid-refresh-token");
 
+        when(tokenProvider.validateRefreshToken(anyString())).thenThrow(new BadCredentialsException("invalid"));
         when(authenticationService.refreshToken(anyString()))
                 .thenThrow(new BadCredentialsException("유효하지 않은 리프레시 토큰입니다"));
 

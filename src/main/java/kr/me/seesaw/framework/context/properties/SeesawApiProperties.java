@@ -17,4 +17,6 @@ public class SeesawApiProperties {
 
     private List<String> corsAllowedOrigins;
 
+    private List<String> backofficeAllowedOrigins = List.of();
+
 }

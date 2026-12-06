@@ -14,6 +14,7 @@ import kr.me.seesaw.api.sign.NaverAccessTokenService;
 import kr.me.seesaw.api.sign.dto.NaverAccessTokenRequest;
 import kr.me.seesaw.api.sign.dto.SignInRequest;
 import kr.me.seesaw.framework.web.filter.JwtAuthenticationFilter;
+import kr.me.seesaw.framework.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
@@ -40,19 +41,26 @@ public class SignApiController {
 
     private final BackofficePasswordService backofficePasswordService;
 
+    private final JwtTokenProvider tokenProvider;
+
     @PreAuthorize("isAuthenticated() and hasAuthority('TOKEN_PURPOSE_BACKOFFICE')")
-    @PostMapping("/password/change")
-    public ResponseEntity<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request, Authentication authentication, HttpServletRequest servletRequest) {
+    @PostMapping({"/password/change", "/backoffice/password/change"})
+    public ResponseEntity<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request, Authentication authentication, HttpServletRequest servletRequest, HttpServletResponse response) {
+        boolean backofficeRoute = servletRequest.getRequestURI().substring(servletRequest.getContextPath().length()).startsWith("/api/backoffice/");
+        if (backofficeRoute && !"backoffice".equals(servletRequest.getHeader("X-Seesaw-Client"))) throw new org.springframework.security.authentication.BadCredentialsException("요청이 올바르지 않습니다.");
         Long version = (Long) servletRequest.getAttribute(JwtAuthenticationFilter.BACKOFFICE_VERSION_ATTRIBUTE);
         if (version == null) throw new org.springframework.security.authentication.BadCredentialsException("인증이 만료되었습니다.");
         backofficePasswordService.changePassword(authentication.getName(), version, request);
+        if (backofficeRoute) {
+            response.addHeader(HttpHeaders.SET_COOKIE, buildAuthCookie(JwtAuthenticationFilter.BACKOFFICE_ACCESS_COOKIE_NAME, "", 0).toString());
+            response.addHeader(HttpHeaders.SET_COOKIE, buildAuthCookie(JwtAuthenticationFilter.BACKOFFICE_REFRESH_COOKIE_NAME, "", 0).toString());
+        }
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/sign-in")
     public ResponseEntity<JsonWebToken> signIn(@Valid @RequestBody SignInRequest command, HttpServletResponse response) {
         JsonWebToken result = authenticationService.authenticate(command);
-        setAuthCookies(response, result);
         return ResponseEntity.ok(result);
     }
 
@@ -85,6 +93,7 @@ public class SignApiController {
             HttpServletResponse response
     ) {
         String refreshToken = command != null && command.refreshToken() != null ? command.refreshToken() : refreshTokenCookie;
+        if (tokenProvider.validateRefreshToken(refreshToken).purpose() != JwtTokenProvider.Purpose.WEB) throw new org.springframework.security.authentication.BadCredentialsException("토큰 용도가 올바르지 않습니다.");
         JsonWebToken result = authenticationService.refreshToken(refreshToken);
         setAuthCookies(response, result);
         return ResponseEntity.ok(result);

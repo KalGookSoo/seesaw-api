@@ -41,6 +41,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     public static final String ACCESS_TOKEN_COOKIE_NAME = "SEESAW_ACCESS_TOKEN";
 
+    public static final String BACKOFFICE_ACCESS_COOKIE_NAME = "SEESAW_BACKOFFICE_ACCESS_TOKEN";
+
+    public static final String BACKOFFICE_REFRESH_COOKIE_NAME = "SEESAW_BACKOFFICE_REFRESH_TOKEN";
+
     public static final String REFRESH_TOKEN_COOKIE_NAME = "SEESAW_REFRESH_TOKEN";
 
     private final JwtTokenProvider jwtTokenProvider;
@@ -105,7 +109,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return null;
         }
         for (Cookie cookie : cookies) {
-            if (ACCESS_TOKEN_COOKIE_NAME.equals(cookie.getName())) {
+            String cookieName = request.getRequestURI().substring(request.getContextPath().length()).startsWith("/api/backoffice/") ? BACKOFFICE_ACCESS_COOKIE_NAME : ACCESS_TOKEN_COOKIE_NAME;
+            if (cookieName.equals(cookie.getName())) {
                 return cookie.getValue();
             }
         }
