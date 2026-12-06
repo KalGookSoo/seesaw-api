@@ -31,6 +31,8 @@ class PermissionSecurityTest {
 
     private String token(String username, String role) {
         User user = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", username).getSingleResult();
+        em.persist(new kr.me.seesaw.core.domain.token.BackofficeTokenState(user.getId()));
+        em.flush();
         return "Bearer " + tokens.generateTokenInfo(username, user.getId(), List.of(role)).accessToken();
     }
 

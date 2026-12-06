@@ -29,11 +29,13 @@ class PasswordRefreshRaceTest {
     @Autowired UserRepository users;
     @Autowired JwtTokenProvider tokens;
     @Autowired PasswordEncoder encoder;
+    @Autowired kr.me.seesaw.core.domain.token.BackofficeTokenStateRepository states;
     @Autowired TransactionTemplate transactions;
 
     @Test
     void 변경_트랜잭션과_경합한_이전_refresh는_새_버전을_발급받지_못한다() throws Exception {
         var user = transactions.execute(status -> users.findByUsername("user").orElseThrow());
+        transactions.executeWithoutResult(status -> states.save(new kr.me.seesaw.core.domain.token.BackofficeTokenState(user.getId())));
         var oldToken = tokens.generateTokenInfo(user.getUsername(), user.getId(), List.of("ROLE_USER"));
         ExecutorService executor = Executors.newSingleThreadExecutor();
         CountDownLatch started = new CountDownLatch(1);
@@ -50,7 +52,7 @@ class PasswordRefreshRaceTest {
                     try { refresh.get(300, TimeUnit.MILLISECONDS); throw new AssertionError("refresh가 잠금을 기다리지 않았습니다"); }
                     catch (TimeoutException expected) { /* 변경 트랜잭션 종료까지 대기 */ }
                     locked.changePassword(encoder.encode("next-pass"));
-                    locked.invalidateBackofficeTokens();
+                    states.findByUserId(locked.getId()).orElseThrow().invalidate();
                     return refresh;
                 } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new AssertionError(e); }
                 catch (ExecutionException e) { throw new AssertionError(e); }

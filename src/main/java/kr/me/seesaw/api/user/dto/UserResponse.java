@@ -20,9 +20,6 @@ import java.util.Set;
 @AllArgsConstructor
 public final class UserResponse extends BaseResponse {
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
-    private final long backofficeTokenVersion;
-
     @Schema(description = "계정명")
     private final String username;
 
@@ -52,7 +49,6 @@ public final class UserResponse extends BaseResponse {
 
     public UserResponse(User user) {
         setBaseModel(user);
-        this.backofficeTokenVersion = user.getBackofficeTokenVersion();
         this.username = user.getUsername();
         this.name = user.getName();
         this.email = user.getEmail().toString();

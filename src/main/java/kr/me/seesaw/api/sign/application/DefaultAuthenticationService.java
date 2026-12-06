@@ -7,6 +7,8 @@ import kr.me.seesaw.core.domain.role.RoleName;
 import kr.me.seesaw.core.domain.systemadministrator.SystemAdministratorRepository;
 import kr.me.seesaw.core.domain.mapping.RoleMapping;
 import kr.me.seesaw.core.domain.user.User;
+import kr.me.seesaw.core.domain.token.BackofficeTokenState;
+import kr.me.seesaw.core.domain.token.BackofficeTokenStateRepository;
 import kr.me.seesaw.api.security.dto.AuthenticatedUserResponse;
 import kr.me.seesaw.api.security.dto.JsonWebToken;
 import kr.me.seesaw.api.role.dto.RoleResponse;
@@ -52,18 +54,20 @@ public class DefaultAuthenticationService implements AuthenticationService {
 
     private final SystemAdministratorRepository systemAdministratorRepository;
 
+    private final BackofficeTokenStateRepository tokenStates;
+
     /**
      * 사용자 로그인을 처리합니다.
      *
      * @param command 로그인 정보
      * @return JsonWebToken
      */
-    @Transactional(readOnly = true)
+    @Transactional
     @Override
     public JsonWebToken authenticate(SignInRequest command) {
         logger.info("사용자 인증 요청: username={}", command.username());
         // 사용자 조회
-        User user = userRepository.findByUsername(command.username())
+        User user = userRepository.findByUsernameForUpdate(command.username())
                 .orElseThrow(() -> new BadCredentialsException("사용자명 또는 패스워드가 일치하지 않습니다"));
 
         // 패스워드 검증
@@ -86,7 +90,7 @@ public class DefaultAuthenticationService implements AuthenticationService {
 
         // 액세스 토큰과 리프레시 토큰 생성
         UserPrincipal userPrincipal = createUserPrincipal(user);
-        return jwtTokenProvider.generateTokenInfo(userPrincipal);
+        return jwtTokenProvider.generateTokenInfo(userPrincipal, tokenStates.findByUserId(user.getId()).orElseGet(() -> tokenStates.save(new BackofficeTokenState(user.getId()))).getTokenVersion());
     }
 
     /**
@@ -103,12 +107,13 @@ public class DefaultAuthenticationService implements AuthenticationService {
         User user = (context.purpose() == JwtTokenProvider.Purpose.BACKOFFICE
                 ? userRepository.findByUsernameForUpdate(context.username()) : userRepository.findByUsername(context.username()))
                 .orElseThrow(() -> new BadCredentialsException("해당 계정이 존재하지 않습니다."));
-        if (context.purpose() == JwtTokenProvider.Purpose.BACKOFFICE && user.getBackofficeTokenVersion() != context.backofficeTokenVersion()) {
+        long version = context.purpose() == JwtTokenProvider.Purpose.BACKOFFICE ? tokenStates.findByUserId(user.getId()).orElseThrow(() -> new BadCredentialsException("인증이 만료되었습니다.")).getTokenVersion() : 0L;
+        if (context.purpose() == JwtTokenProvider.Purpose.BACKOFFICE && version != context.backofficeTokenVersion()) {
             throw new BadCredentialsException("인증이 만료되었습니다.");
         }
         UserPrincipal userPrincipal = context.purpose() == JwtTokenProvider.Purpose.WEB
                 ? createUserPrincipal(user, context.siteId()) : createUserPrincipal(user);
-        return jwtTokenProvider.generateTokenInfo(userPrincipal, context.purpose(), context.siteId());
+        return jwtTokenProvider.generateTokenInfo(userPrincipal, context.purpose(), context.siteId(), version);
     }
 
     /**
@@ -122,7 +127,8 @@ public class DefaultAuthenticationService implements AuthenticationService {
     public JsonWebToken issueToken(String username) {
         logger.info("토큰 발급 요청: username={}", username);
         UserPrincipal userPrincipal = loadUserPrincipal(username);
-        return jwtTokenProvider.generateTokenInfo(userPrincipal);
+        long version = tokenStates.findByUserId(userPrincipal.getUser().getId()).orElseThrow(() -> new BadCredentialsException("인증이 만료되었습니다.")).getTokenVersion();
+        return jwtTokenProvider.generateTokenInfo(userPrincipal, version);
     }
 
     /**

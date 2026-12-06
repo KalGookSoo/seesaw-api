@@ -35,13 +35,15 @@ class PasswordChangeSecurityTest {
     void 변경은_기존_백오피스_토큰만_무효화한다() throws Exception {
         User user = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", "user").getSingleResult();
         user.changePassword(encoder.encode("old-pass"));
+        var state = new kr.me.seesaw.core.domain.token.BackofficeTokenState(user.getId());
+        em.persist(state);
         em.flush();
         var backoffice = tokens.generateTokenInfo(user.getUsername(), user.getId(), List.of("ROLE_USER"));
         var web = tokens.generateTokenInfo(user.getUsername(), user.getId(), List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, "site-test");
         String body = "{\"currentPassword\":\"old-pass\",\"newPassword\":\"new-pass\"}";
 
         mvc.perform(post("/api/password/change").contentType("application/json").content("{\"currentPassword\":\"wrong\",\"newPassword\":\"new-pass\"}").header("Authorization", "Bearer " + backoffice.accessToken())).andExpect(status().isUnauthorized());
-        assertThat(user.getBackofficeTokenVersion()).isZero();
+        assertThat(state.getTokenVersion()).isZero();
         mvc.perform(post("/api/password/change").contentType("application/json").content(body).header("Authorization", "Bearer " + web.accessToken())).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/password/change").contentType("application/json").content(body).header("Authorization", "Bearer " + backoffice.accessToken())).andExpect(status().isNoContent());
         em.flush();

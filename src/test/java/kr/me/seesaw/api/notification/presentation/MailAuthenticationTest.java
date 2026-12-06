@@ -34,6 +34,8 @@ class MailAuthenticationTest {
 
     @Test void jwt_사용자의_신고와_문의는_계정_이메일을_사용한다() throws Exception {
         User user = em.createQuery("select u from User u where u.username = 'user'", User.class).getSingleResult();
+        em.persist(new kr.me.seesaw.core.domain.token.BackofficeTokenState(user.getId()));
+        em.flush();
         Site site = em.createQuery("select s from Site s where s.domainName = 'test1.local'", Site.class).getSingleResult();
         String token = tokens.generateTokenInfo(user.getUsername(), user.getId(), List.of("ROLE_USER")).accessToken();
         String body = "{\"siteId\":\"" + site.getId() + "\",\"title\":\"테스트\",\"content\":\"내용\"}";

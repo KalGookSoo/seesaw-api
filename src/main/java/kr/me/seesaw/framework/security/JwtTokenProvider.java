@@ -41,11 +41,15 @@ public class JwtTokenProvider {
      * @return 토큰 정보 객체
      */
     public JsonWebToken generateTokenInfo(UserPrincipal userPrincipal) {
+        return generateTokenInfo(userPrincipal, 0L);
+    }
+
+    public JsonWebToken generateTokenInfo(UserPrincipal userPrincipal, long version) {
         Collection<String> authorities = userPrincipal.getAuthorities()
                 .stream()
                 .map(GrantedAuthority::getAuthority)
                 .toList();
-        return generateTokenInfo(userPrincipal.getUsername(), userPrincipal.getUser().getId(), authorities, Purpose.BACKOFFICE, null, userPrincipal.getUser().getBackofficeTokenVersion());
+        return generateTokenInfo(userPrincipal.getUsername(), userPrincipal.getUser().getId(), authorities, Purpose.BACKOFFICE, null, version);
     }
 
     public JsonWebToken generateTokenInfo(String username, String userId, Collection<String> authorities) {
@@ -53,8 +57,12 @@ public class JwtTokenProvider {
     }
 
     public JsonWebToken generateTokenInfo(UserPrincipal principal, Purpose purpose, String siteId) {
+        return generateTokenInfo(principal, purpose, siteId, 0L);
+    }
+
+    public JsonWebToken generateTokenInfo(UserPrincipal principal, Purpose purpose, String siteId, long version) {
         Collection<String> authorities = principal.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList();
-        return generateTokenInfo(principal.getUsername(), principal.getUser().getId(), authorities, purpose, siteId, principal.getUser().getBackofficeTokenVersion());
+        return generateTokenInfo(principal.getUsername(), principal.getUser().getId(), authorities, purpose, siteId, version);
     }
 
     public JsonWebToken generateTokenInfo(String username, String userId, Collection<String> authorities, Purpose purpose, String siteId) {
