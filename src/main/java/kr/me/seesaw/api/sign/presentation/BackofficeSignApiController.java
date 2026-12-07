@@ -35,9 +35,10 @@ public class BackofficeSignApiController {
     @PostMapping("/sign-in")
     public ResponseEntity<Void> signIn(@RequestHeader("X-Seesaw-Client") String client, @Valid @RequestBody SignInRequest request, HttpServletResponse response) {
         requireClient(client);
-        JsonWebToken token = authentication.authenticate(request);
+        JsonWebToken token = authentication.authenticateBackoffice(request);
         setCookies(response, token);
         LocalDateTime expiration = tokens.getPasswordExpiresAt(token.accessToken());
+        response.setHeader("X-Password-Expired", Boolean.toString(expiration != null && !expiration.isAfter(LocalDateTime.now())));
         response.setHeader("X-Password-Change-Recommended", Boolean.toString(expiration != null && !expiration.isAfter(LocalDateTime.now().plusMonths(1))));
         return ResponseEntity.noContent().build();
     }

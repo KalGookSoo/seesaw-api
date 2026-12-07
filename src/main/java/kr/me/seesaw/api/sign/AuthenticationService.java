@@ -13,6 +13,9 @@ public interface AuthenticationService {
      */
     JsonWebToken authenticate(SignInRequest command);
 
+    /** 백오피스 인증: 만료된 패스워드도 변경을 권고하며 허용합니다. */
+    JsonWebToken authenticateBackoffice(SignInRequest command);
+
     /**
      * 리프레시 토큰을 사용하여 새로운 액세스 토큰 발급
      * @param refreshToken 리프레시 토큰

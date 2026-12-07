@@ -21,7 +21,7 @@ class BackofficePasswordRecommendationTest {
         JwtTokenProvider tokens = mock(JwtTokenProvider.class);
         var controller = new BackofficeSignApiController(authentication, mock(BackofficePasswordService.class), tokens, mock(SiteService.class));
         var request = new SignInRequest("user", "password");
-        when(authentication.authenticate(request)).thenReturn(new JsonWebToken("access", "refresh", 3600000));
+        when(authentication.authenticateBackoffice(request)).thenReturn(new JsonWebToken("access", "refresh", 3600000));
         when(tokens.getPasswordExpiresAt("access")).thenReturn(LocalDateTime.now().plusDays(10), LocalDateTime.now().plusMonths(2), null);
 
         for (String expected : new String[]{"true", "false", "false"}) {

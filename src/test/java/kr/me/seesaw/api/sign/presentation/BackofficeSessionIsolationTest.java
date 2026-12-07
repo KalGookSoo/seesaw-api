@@ -60,4 +60,28 @@ class BackofficeSessionIsolationTest {
         mvc.perform(get("/api/me").cookie(webCookie)).andExpect(status().isOk());
         mvc.perform(post("/api/backoffice/token/refresh").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").cookie(new Cookie(JwtAuthenticationFilter.BACKOFFICE_REFRESH_COOKIE_NAME, web.refreshToken()))).andExpect(status().isUnauthorized());
     }
+    @Test void 패스워드_만료_시_백오피스_인증과_갱신을_허용하고_변경을_권고한다() throws Exception {
+        User user = em.createQuery("select u from User u where u.username='user'", User.class).getSingleResult();
+        user.changePassword(encoder.encode("old-pass"));
+        user.setCredentialsExpiredDate(java.time.LocalDateTime.now().minusDays(1));
+        em.flush();
+        var login = mvc.perform(post("/api/backoffice/sign-in").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").contentType("application/json").content("{\"username\":\"user\",\"password\":\"old-pass\"}"))
+                .andExpect(status().isNoContent()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Password-Change-Recommended", "true")).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Password-Expired", "true")).andReturn();
+        Cookie access = login.getResponse().getCookie(JwtAuthenticationFilter.BACKOFFICE_ACCESS_COOKIE_NAME);
+        Cookie refresh = login.getResponse().getCookie(JwtAuthenticationFilter.BACKOFFICE_REFRESH_COOKIE_NAME);
+        mvc.perform(get("/api/backoffice/me").header("Origin", "http://localhost:5173").cookie(access)).andExpect(status().isOk());
+        mvc.perform(post("/api/backoffice/token/refresh").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").cookie(refresh)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/backoffice/password/change").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").cookie(access).contentType("application/json").content("{\"currentPassword\":\"old-pass\",\"newPassword\":\"new-pass\"}")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/backoffice/me").header("Origin", "http://localhost:5173").cookie(access)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/backoffice/token/refresh").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").cookie(refresh)).andExpect(status().isUnauthorized());
+    }
+
+    @Test void 패스워드가_만료되어도_잘못된_패스워드와_잠긴_계정은_거부한다() throws Exception {
+        User user = em.createQuery("select u from User u where u.username='user'", User.class).getSingleResult();
+        user.changePassword(encoder.encode("old-pass")); user.setCredentialsExpiredDate(java.time.LocalDateTime.now().minusDays(1)); em.flush();
+        mvc.perform(post("/api/backoffice/sign-in").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").contentType("application/json").content("{\"username\":\"user\",\"password\":\"wrong\"}")).andExpect(status().isUnauthorized());
+        user.setLockedDate(java.time.LocalDateTime.now().plusDays(1)); em.flush();
+        mvc.perform(post("/api/backoffice/sign-in").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").contentType("application/json").content("{\"username\":\"user\",\"password\":\"old-pass\"}")).andExpect(status().isUnauthorized());
+    }
+
 }

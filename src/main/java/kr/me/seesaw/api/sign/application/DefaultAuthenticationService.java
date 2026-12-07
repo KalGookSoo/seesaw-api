@@ -65,6 +65,16 @@ public class DefaultAuthenticationService implements AuthenticationService {
     @Transactional
     @Override
     public JsonWebToken authenticate(SignInRequest command) {
+        return authenticatePassword(command, false);
+    }
+
+    @Transactional
+    @Override
+    public JsonWebToken authenticateBackoffice(SignInRequest command) {
+        return authenticatePassword(command, true);
+    }
+
+    private JsonWebToken authenticatePassword(SignInRequest command, boolean allowExpiredPassword) {
         logger.info("사용자 인증 요청: username={}", command.username());
         // 사용자 조회
         User user = userRepository.findByUsernameForUpdate(command.username())
@@ -84,7 +94,7 @@ public class DefaultAuthenticationService implements AuthenticationService {
             throw new LockedException("잠긴 계정입니다");
         }
 
-        if (!user.isCredentialsNonExpired()) {
+        if (!allowExpiredPassword && !user.isCredentialsNonExpired()) {
             throw new CredentialsExpiredException("패스워드가 만료되었습니다");
         }
 
