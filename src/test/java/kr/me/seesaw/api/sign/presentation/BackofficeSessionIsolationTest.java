@@ -84,4 +84,31 @@ class BackofficeSessionIsolationTest {
         mvc.perform(post("/api/backoffice/sign-in").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").contentType("application/json").content("{\"username\":\"user\",\"password\":\"old-pass\"}")).andExpect(status().isUnauthorized());
     }
 
+    @Test void 본인_만료일_연장은_현재_패스워드를_확인하고_백오피스_세션만_종료한다() throws Exception {
+        User user = em.createQuery("select u from User u where u.username='user'", User.class).getSingleResult();
+        user.changePassword(encoder.encode("old-pass")); user.setCredentialsExpiredDate(java.time.LocalDateTime.now().minusDays(1)); em.flush();
+        var web = tokens.generateTokenInfo(user.getUsername(), user.getId(), List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, "site");
+        var login = mvc.perform(post("/api/backoffice/sign-in").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").contentType("application/json").content("{\"username\":\"user\",\"password\":\"old-pass\"}")).andExpect(status().isNoContent()).andReturn();
+        Cookie access = login.getResponse().getCookie(JwtAuthenticationFilter.BACKOFFICE_ACCESS_COOKIE_NAME);
+        Cookie refresh = login.getResponse().getCookie(JwtAuthenticationFilter.BACKOFFICE_REFRESH_COOKIE_NAME);
+        String hash = user.getPassword();
+        mvc.perform(post("/api/backoffice/password-expiration/extend").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").cookie(access).contentType("application/json").content("{\"currentPassword\":\"wrong\"}")).andExpect(status().isUnprocessableEntity());
+        assertThat(user.getCredentialsExpiredDate()).isBefore(java.time.LocalDateTime.now());
+        var result = mvc.perform(post("/api/backoffice/password-expiration/extend").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").cookie(access).contentType("application/json").content("{\"currentPassword\":\"old-pass\"}")).andExpect(status().isNoContent()).andReturn();
+        assertThat(user.getPassword()).isEqualTo(hash);
+        assertThat(user.getCredentialsExpiredDate()).isBetween(java.time.LocalDateTime.now().plusMonths(6).minusMinutes(1), java.time.LocalDateTime.now().plusMonths(6).plusMinutes(1));
+        assertThat(result.getResponse().getHeaders("Set-Cookie")).hasSize(2).allMatch(value -> value.contains("Max-Age=0") && value.startsWith("SEESAW_BACKOFFICE_"));
+        mvc.perform(get("/api/backoffice/me").header("Origin", "http://localhost:5173").cookie(access)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/backoffice/token/refresh").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").cookie(refresh)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + web.accessToken())).andExpect(status().isOk());
+        mvc.perform(post("/api/token/refresh").contentType("application/json").content("{\"refreshToken\":\"" + web.refreshToken() + "\"}")).andExpect(status().isOk());
+    }
+
+    @Test void 본인_연장은_웹토큰과_인증없는_요청을_거부한다() throws Exception {
+        User user = em.createQuery("select u from User u where u.username='user'", User.class).getSingleResult();
+        var web = tokens.generateTokenInfo(user.getUsername(), user.getId(), List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, "site");
+        mvc.perform(post("/api/backoffice/password-expiration/extend").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").contentType("application/json").content("{\"currentPassword\":\"x\"}")).andExpect(status().is4xxClientError());
+        mvc.perform(post("/api/backoffice/password-expiration/extend").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", "Bearer " + web.accessToken()).contentType("application/json").content("{\"currentPassword\":\"x\"}")).andExpect(status().is4xxClientError());
+    }
+
 }

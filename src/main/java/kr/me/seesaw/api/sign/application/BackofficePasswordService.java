@@ -60,6 +60,19 @@ public class BackofficePasswordService {
     }
 
     @Transactional
+    public void extendOwnPasswordExpiry(String username, long tokenVersion, String currentPassword) {
+        User user = users.findByUsernameForUpdate(username)
+                .orElseThrow(() -> new BadCredentialsException("인증이 만료되었습니다."));
+        var state = tokenStates.findByUserId(user.getId()).orElseThrow(() -> new BadCredentialsException("인증이 만료되었습니다."));
+        if (state.getTokenVersion() != tokenVersion) throw new BadCredentialsException("인증이 만료되었습니다.");
+        if (user.getPassword() == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "현재 패스워드를 확인해 주세요.");
+        }
+        user.setCredentialsExpiredDate(LocalDateTime.now().plusMonths(6));
+        state.invalidate();
+    }
+
+    @Transactional
     public void invalidateSessions(String id) {
         users.findByIdForUpdate(id).orElseThrow(() -> new NoSuchElementException("계정을 찾을 수 없습니다."));
         var state = tokenStates.findByUserId(id).orElseGet(() -> tokenStates.save(new BackofficeTokenState(id)));

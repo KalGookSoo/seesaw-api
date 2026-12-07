@@ -1,6 +1,9 @@
 package kr.me.seesaw.api.sign.presentation;
 
 import jakarta.servlet.http.HttpServletResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
+import kr.me.seesaw.api.sign.dto.ExtendPasswordExpiryRequest;
 import jakarta.validation.Valid;
 import kr.me.seesaw.api.security.dto.AuthenticatedUserResponse;
 import kr.me.seesaw.api.security.dto.JsonWebToken;
@@ -59,6 +62,20 @@ public class BackofficeSignApiController {
     @GetMapping("/sites")
     public List<SiteResponse> sites(Authentication currentAuthentication) {
         return sites.getManageableSites(currentAuthentication.getName());
+    }
+
+    @PreAuthorize("isAuthenticated() and hasAuthority('TOKEN_PURPOSE_BACKOFFICE')")
+    @PostMapping("/password-expiration/extend")
+    @Operation(summary = "본인 패스워드 만료일 연장")
+    public ResponseEntity<Void> extendOwnPasswordExpiry(@RequestHeader("X-Seesaw-Client") String client,
+            @Valid @RequestBody ExtendPasswordExpiryRequest request, Authentication currentAuthentication,
+            HttpServletRequest servletRequest, HttpServletResponse response) {
+        requireClient(client);
+        Long version = (Long) servletRequest.getAttribute(JwtAuthenticationFilter.BACKOFFICE_VERSION_ATTRIBUTE);
+        if (version == null) throw new BadCredentialsException("인증이 만료되었습니다.");
+        passwords.extendOwnPasswordExpiry(currentAuthentication.getName(), version, request.currentPassword());
+        clearCookies(response);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/sign-out")
