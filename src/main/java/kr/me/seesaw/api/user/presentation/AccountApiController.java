@@ -42,6 +42,14 @@ public class AccountApiController {
     }
 
     @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and hasRole('ADMIN')")
+    @PostMapping("/{id}/sessions/invalidate")
+    @Operation(summary = "계정의 모든 백오피스 세션 종료")
+    public ResponseEntity<Void> invalidateSessions(@PathVariable String id) {
+        passwords.invalidateSessions(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and hasRole('ADMIN')")
     @GetMapping("/{id}")
     @Operation(summary = "계정 상세 조회", description = "최고관리자에게 계정 상태와 인증 정보를 반환합니다.")
     public AccountDetailResponse find(@PathVariable String id) {

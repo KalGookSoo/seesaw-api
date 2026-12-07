@@ -31,6 +31,7 @@ class PasswordRefreshRaceTest {
     @Autowired PasswordEncoder encoder;
     @Autowired kr.me.seesaw.core.domain.token.BackofficeTokenStateRepository states;
     @Autowired TransactionTemplate transactions;
+    @Autowired kr.me.seesaw.api.sign.application.BackofficePasswordService passwordService;
 
     @Test
     void 변경_트랜잭션과_경합한_이전_refresh는_새_버전을_발급받지_못한다() throws Exception {
@@ -60,4 +61,21 @@ class PasswordRefreshRaceTest {
             assertThat(result.get(5, TimeUnit.SECONDS)).isEqualTo(401);
         } finally { executor.shutdownNow(); }
     }
+    @Test
+    void 관리자_세션종료와_패스워드_재발급이_동시에_발생해도_버전_증가를_잃지_않는다() throws Exception {
+        var user = transactions.execute(status -> users.findByUsername("manager").orElseThrow());
+        transactions.executeWithoutResult(status -> states.save(new kr.me.seesaw.core.domain.token.BackofficeTokenState(user.getId())));
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            Future<?> invalidate = executor.submit(() -> { start.await(); passwordService.invalidateSessions(user.getId()); return null; });
+            Future<?> issue = executor.submit(() -> { start.await(); passwordService.issueTemporaryPassword(user.getId()); return null; });
+            start.countDown();
+            invalidate.get(10, TimeUnit.SECONDS);
+            issue.get(10, TimeUnit.SECONDS);
+            long version = transactions.execute(status -> states.findByUserId(user.getId()).orElseThrow().getTokenVersion());
+            assertThat(version).isEqualTo(2);
+        } finally { executor.shutdownNow(); }
+    }
+
 }

@@ -45,6 +45,13 @@ public class BackofficePasswordService {
     }
 
     @Transactional
+    public void invalidateSessions(String id) {
+        users.findByIdForUpdate(id).orElseThrow(() -> new NoSuchElementException("계정을 찾을 수 없습니다."));
+        var state = tokenStates.findByUserId(id).orElseGet(() -> tokenStates.save(new BackofficeTokenState(id)));
+        state.invalidate();
+    }
+
+    @Transactional
     public void changePassword(String username, long tokenVersion, ChangePasswordRequest request) {
         User user = users.findByUsernameForUpdate(username)
                 .orElseThrow(() -> new BadCredentialsException("인증 정보를 확인해 주세요."));

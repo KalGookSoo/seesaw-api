@@ -104,4 +104,35 @@ class AccountApiControllerTest {
         mvc.perform(post("/api/backoffice/accounts/{id}/temporary-password", target.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", token("user", "ROLE_USER", false, true))).andExpect(status().is4xxClientError());
     }
 
+    @Test void 세션_강제종료는_백오피스만_무효화하며_반복할_수_있다() throws Exception {
+        String admin = token("admin", "ROLE_ADMIN", true, false);
+        String targetToken = token("manager", "ROLE_MANAGER", false, false);
+        User target = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", "manager").getSingleResult();
+        var backoffice = tokens.generateTokenInfo(target.getUsername(), target.getId(), List.of("ROLE_MANAGER"));
+        var web = tokens.generateTokenInfo(target.getUsername(), target.getId(), List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, "site");
+        for (int i = 0; i < 2; i++) mvc.perform(post("/api/backoffice/accounts/{id}/sessions/invalidate", target.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", admin)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/backoffice/me").header("Origin", "http://localhost:5173").header("Authorization", targetToken)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/token/refresh").contentType("application/json").content("{\"refreshToken\":\"" + backoffice.refreshToken() + "\"}")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + web.accessToken())).andExpect(status().isOk());
+        mvc.perform(post("/api/token/refresh").contentType("application/json").content("{\"refreshToken\":\"" + web.refreshToken() + "\"}")).andExpect(status().isOk());
+    }
+
+    @Test void 세션_강제종료는_최고관리자만_허용하고_없는_계정은_404다() throws Exception {
+        User target = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", "admin").getSingleResult();
+        mvc.perform(post("/api/backoffice/accounts/{id}/sessions/invalidate", target.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice")).andExpect(status().is4xxClientError());
+        mvc.perform(post("/api/backoffice/accounts/{id}/sessions/invalidate", target.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", token("manager", "ROLE_MANAGER", false, false))).andExpect(status().is4xxClientError());
+        mvc.perform(post("/api/backoffice/accounts/{id}/sessions/invalidate", target.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", token("user", "ROLE_USER", false, true))).andExpect(status().is4xxClientError());
+        String admin = token("admin", "ROLE_ADMIN", true, false);
+        mvc.perform(post("/api/backoffice/accounts/{id}/sessions/invalidate", "00000000-0000-4000-8000-000000000000").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", admin)).andExpect(status().isNotFound());
+    }
+
+    @Test void 세션_기록이_없어도_종료하고_자기_세션도_무효화한다() throws Exception {
+        String admin = token("admin", "ROLE_ADMIN", true, false);
+        User target = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", "user").getSingleResult();
+        mvc.perform(post("/api/backoffice/accounts/{id}/sessions/invalidate", target.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", admin)).andExpect(status().isNoContent());
+        User self = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", "admin").getSingleResult();
+        mvc.perform(post("/api/backoffice/accounts/{id}/sessions/invalidate", self.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", admin)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/backoffice/me").header("Origin", "http://localhost:5173").header("Authorization", admin)).andExpect(status().isUnauthorized());
+    }
+
 }
