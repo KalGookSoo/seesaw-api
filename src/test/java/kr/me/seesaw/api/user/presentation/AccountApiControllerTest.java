@@ -7,6 +7,11 @@ import kr.me.seesaw.core.domain.user.User;
 import kr.me.seesaw.framework.TestDataInitializerConfig;
 import kr.me.seesaw.framework.security.JwtTokenProvider;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.LocalDateTime;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,6 +34,8 @@ class AccountApiControllerTest {
     @Autowired MockMvc mvc;
     @Autowired EntityManager em;
     @Autowired JwtTokenProvider tokens;
+    @Autowired PasswordEncoder encoder;
+    @Autowired ObjectMapper mapper;
 
     private String token(String username, String role, boolean admin, boolean web) {
         User user = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", username).getSingleResult();
@@ -75,4 +82,26 @@ class AccountApiControllerTest {
         mvc.perform(get("/api/backoffice/accounts/{id}", target.getId()).header("Origin", "http://localhost:5173").header("Authorization", token("manager", "ROLE_MANAGER", false, false))).andExpect(status().is4xxClientError());
         mvc.perform(get("/api/backoffice/accounts/{id}", target.getId()).header("Origin", "http://localhost:5173").header("Authorization", token("user", "ROLE_USER", false, true))).andExpect(status().is4xxClientError());
     }
+    @Test void 임시_패스워드_발급은_백오피스_세션만_무효화한다() throws Exception {
+        String admin = token("admin", "ROLE_ADMIN", true, false);
+        String targetToken = token("manager", "ROLE_MANAGER", false, false);
+        User target = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", "manager").getSingleResult();
+        var web = tokens.generateTokenInfo(target.getUsername(), target.getId(), List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, "site");
+        var result = mvc.perform(post("/api/backoffice/accounts/{id}/temporary-password", target.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store")).andReturn();
+        String password = mapper.readTree(result.getResponse().getContentAsString()).get("password").asText();
+        em.flush();
+        assertThat(encoder.matches(password, target.getPassword())).isTrue();
+        assertThat(new kr.me.seesaw.api.sign.application.BackofficePasswordService.IssuedPassword(password, target.getCredentialsExpiredDate()).toString()).doesNotContain(password);
+        assertThat(target.getCredentialsExpiredDate()).isBetween(LocalDateTime.now().plusMonths(1).minusMinutes(1), LocalDateTime.now().plusMonths(1).plusMinutes(1));
+        mvc.perform(get("/api/backoffice/me").header("Origin", "http://localhost:5173").header("Authorization", targetToken)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + web.accessToken())).andExpect(status().isOk());
+    }
+
+    @Test void 임시_패스워드_발급은_관리자와_웹토큰을_거부한다() throws Exception {
+        User target = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", "admin").getSingleResult();
+        mvc.perform(post("/api/backoffice/accounts/{id}/temporary-password", target.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", token("manager", "ROLE_MANAGER", false, false))).andExpect(status().is4xxClientError());
+        mvc.perform(post("/api/backoffice/accounts/{id}/temporary-password", target.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", token("user", "ROLE_USER", false, true))).andExpect(status().is4xxClientError());
+    }
+
 }

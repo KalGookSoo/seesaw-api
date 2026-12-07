@@ -4,6 +4,11 @@ import kr.me.seesaw.api.sign.dto.ChangePasswordRequest;
 import kr.me.seesaw.core.domain.user.User;
 import kr.me.seesaw.framework.security.JwtTokenProvider;
 import kr.me.seesaw.core.domain.token.BackofficeTokenStateRepository;
+import kr.me.seesaw.core.domain.token.BackofficeTokenState;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.NoSuchElementException;
 import kr.me.seesaw.core.domain.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -15,10 +20,29 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class BackofficePasswordService {
+    private static final SecureRandom RANDOM = new SecureRandom();
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final BackofficeTokenStateRepository tokenStates;
     private final JwtTokenProvider tokenProvider;
+
+    @Transactional
+    public IssuedPassword issueTemporaryPassword(String id) {
+        User user = users.findByIdForUpdate(id).orElseThrow(() -> new NoSuchElementException("계정을 찾을 수 없습니다."));
+        byte[] bytes = new byte[24];
+        RANDOM.nextBytes(bytes);
+        String password = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        LocalDateTime expiresAt = LocalDateTime.now().plusMonths(1);
+        user.issueTemporaryPassword(passwordEncoder.encode(password), expiresAt);
+        var state = tokenStates.findByUserId(id).orElseGet(() -> tokenStates.save(new BackofficeTokenState(id)));
+        state.invalidate();
+        return new IssuedPassword(password, expiresAt);
+    }
+
+    public record IssuedPassword(String password, LocalDateTime expiresAt) {
+        @Override
+        public String toString() { return "IssuedPassword[password=<redacted>, expiresAt=" + expiresAt + "]"; }
+    }
 
     @Transactional
     public void changePassword(String username, long tokenVersion, ChangePasswordRequest request) {

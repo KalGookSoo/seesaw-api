@@ -1,6 +1,10 @@
 package kr.me.seesaw.api.user.presentation;
 
 import kr.me.seesaw.api.user.application.AccountService;
+import kr.me.seesaw.api.sign.application.BackofficePasswordService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.CacheControl;
+import org.springframework.web.bind.annotation.PostMapping;
 import kr.me.seesaw.api.user.dto.AccountListResponse;
 import kr.me.seesaw.api.user.dto.AccountDetailResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,6 +32,14 @@ import java.util.Set;
 @Tag(name = "백오피스 계정", description = "최고관리자 계정 조회")
 public class AccountApiController {
     private final AccountService accounts;
+    private final BackofficePasswordService passwords;
+
+    @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and hasRole('ADMIN')")
+    @PostMapping("/{id}/temporary-password")
+    @Operation(summary = "임시 패스워드 발급")
+    public ResponseEntity<BackofficePasswordService.IssuedPassword> issueTemporaryPassword(@PathVariable String id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(passwords.issueTemporaryPassword(id));
+    }
 
     @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and hasRole('ADMIN')")
     @GetMapping("/{id}")
