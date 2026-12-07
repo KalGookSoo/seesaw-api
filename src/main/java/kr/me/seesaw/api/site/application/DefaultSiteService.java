@@ -16,6 +16,7 @@ import kr.me.seesaw.api.site.dto.SiteResponse;
 import kr.me.seesaw.core.domain.attachment.AttachmentRepository;
 import kr.me.seesaw.core.domain.site.SiteRepository;
 import kr.me.seesaw.core.domain.user.UserRepository;
+import kr.me.seesaw.core.domain.systemadministrator.SystemAdministratorRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +46,8 @@ public class DefaultSiteService implements SiteService {
     private final AttachmentRepository attachmentRepository;
 
     private final UserRepository userRepository;
+
+    private final SystemAdministratorRepository systemAdministratorRepository;
 
     private final FileManager fileManager;
 
@@ -88,6 +91,21 @@ public class DefaultSiteService implements SiteService {
                 .stream()
                 .map(SiteResponse::new)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<SiteResponse> getManageableSites(String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new NoSuchElementException("계정을 찾을 수 없습니다."));
+        if (systemAdministratorRepository.existsByUserId(user.getId())) {
+            return siteRepository.findAll().stream().map(SiteResponse::new).toList();
+        }
+        List<String> siteIds = user.getRoleMappings().stream()
+                .filter(mapping -> mapping.getSite() != null && mapping.getRole() != null)
+                .filter(mapping -> "ROLE_MANAGER".equals(mapping.getRole().getName()) || "ROLE_STAFF".equals(mapping.getRole().getName()))
+                .map(mapping -> mapping.getSite().getId()).distinct().toList();
+        return siteRepository.findAllByIdIn(siteIds).stream().map(SiteResponse::new).toList();
     }
 
     @Override

@@ -14,6 +14,8 @@ public interface SiteService {
 
     List<SiteResponse> getOwnSites(String username);
 
+    List<SiteResponse> getManageableSites(String username);
+
     SiteResponse createSite(CreateSiteRequest command) throws IOException;
 
     SiteResponse updateSite(String id, CreateSiteRequest command) throws IOException;

@@ -9,6 +9,7 @@ import kr.me.seesaw.core.domain.site.SiteColor;
 import kr.me.seesaw.core.domain.site.persistence.SiteRepositoryImpl;
 import kr.me.seesaw.core.domain.user.Address;
 import kr.me.seesaw.core.domain.user.persistence.UserRepositoryImpl;
+import kr.me.seesaw.core.domain.systemadministrator.SystemAdministratorRepository;
 import kr.me.seesaw.core.support.authentication.AnonymousPrincipalProvider;
 import kr.me.seesaw.core.support.file.LocalFileManager;
 import kr.me.seesaw.framework.context.properties.SeesawApiProperties;
@@ -24,6 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestConstructor;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -41,6 +43,9 @@ import java.nio.file.Path;
         AnonymousPrincipalProvider.class
 })
 class DefaultSiteServiceTest {
+
+    @MockitoBean
+    private SystemAdministratorRepository systemAdministratorRepository;
 
     private final TestEntityManager entityManager;
 

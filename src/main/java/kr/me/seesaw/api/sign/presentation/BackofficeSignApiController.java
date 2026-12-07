@@ -7,6 +7,8 @@ import kr.me.seesaw.api.security.dto.JsonWebToken;
 import kr.me.seesaw.api.sign.AuthenticationService;
 import kr.me.seesaw.api.sign.application.BackofficePasswordService;
 import kr.me.seesaw.api.sign.dto.SignInRequest;
+import kr.me.seesaw.api.site.SiteService;
+import kr.me.seesaw.api.site.dto.SiteResponse;
 import kr.me.seesaw.framework.security.JwtTokenProvider;
 import kr.me.seesaw.framework.web.filter.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +18,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.Authentication;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
@@ -24,6 +30,7 @@ public class BackofficeSignApiController {
     private final AuthenticationService authentication;
     private final BackofficePasswordService passwords;
     private final JwtTokenProvider tokens;
+    private final SiteService sites;
 
     @PostMapping("/sign-in")
     public ResponseEntity<Void> signIn(@RequestHeader("X-Seesaw-Client") String client, @Valid @RequestBody SignInRequest request, HttpServletResponse response) {
@@ -42,7 +49,18 @@ public class BackofficeSignApiController {
 
     @PreAuthorize("isAuthenticated() and hasAuthority('TOKEN_PURPOSE_BACKOFFICE')")
     @GetMapping("/me")
-    public AuthenticatedUserResponse me() { return authentication.getCurrentUser(); }
+    public BackofficeUserResponse me(Authentication currentAuthentication) {
+        return new BackofficeUserResponse(authentication.getCurrentUser(),
+                passwords.getCredentialsExpiredDate(currentAuthentication.getName()), LocalDateTime.now());
+    }
+
+    public record BackofficeUserResponse(AuthenticatedUserResponse user, LocalDateTime credentialsExpiredDate, LocalDateTime serverTime) {}
+
+    @PreAuthorize("isAuthenticated() and hasAuthority('TOKEN_PURPOSE_BACKOFFICE')")
+    @GetMapping("/sites")
+    public List<SiteResponse> sites(Authentication currentAuthentication) {
+        return sites.getManageableSites(currentAuthentication.getName());
+    }
 
     @PostMapping("/sign-out")
     public ResponseEntity<Void> signOut(@RequestHeader("X-Seesaw-Client") String client, @CookieValue(value = JwtAuthenticationFilter.BACKOFFICE_REFRESH_COOKIE_NAME, required = false) String refresh, HttpServletResponse response) {
