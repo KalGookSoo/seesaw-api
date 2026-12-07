@@ -78,4 +78,25 @@ class PasswordRefreshRaceTest {
         } finally { executor.shutdownNow(); }
     }
 
+    @Test
+    void 만료일_연장과_세션_종료가_경합해도_토큰_버전이_모두_증가한다() throws Exception {
+        var user = transactions.execute(status -> users.findByUsername("admin").orElseThrow());
+        transactions.executeWithoutResult(status -> {
+            var locked = users.findByUsernameForUpdate("admin").orElseThrow();
+            locked.setPassword(encoder.encode("temporary-password"));
+            states.save(new kr.me.seesaw.core.domain.token.BackofficeTokenState(user.getId()));
+        });
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            Future<?> extend = executor.submit(() -> { start.await(); passwordService.extendPasswordExpiry(user.getId()); return null; });
+            Future<?> invalidate = executor.submit(() -> { start.await(); passwordService.invalidateSessions(user.getId()); return null; });
+            start.countDown();
+            extend.get(10, TimeUnit.SECONDS);
+            invalidate.get(10, TimeUnit.SECONDS);
+            long version = transactions.execute(status -> states.findByUserId(user.getId()).orElseThrow().getTokenVersion());
+            assertThat(version).isEqualTo(2);
+        } finally { executor.shutdownNow(); }
+    }
+
 }

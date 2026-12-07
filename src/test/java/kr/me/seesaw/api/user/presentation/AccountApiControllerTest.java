@@ -135,4 +135,32 @@ class AccountApiControllerTest {
         mvc.perform(get("/api/backoffice/me").header("Origin", "http://localhost:5173").header("Authorization", admin)).andExpect(status().isUnauthorized());
     }
 
+    @Test void 만료된_패스워드_연장은_패스워드를_유지하고_백오피스_세션만_종료한다() throws Exception {
+        String admin = token("admin", "ROLE_ADMIN", true, false);
+        String targetToken = token("manager", "ROLE_MANAGER", false, false);
+        User target = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", "manager").getSingleResult();
+        target.setPassword(encoder.encode("previous-password"));
+        target.setCredentialsExpiredDate(LocalDateTime.now().minusDays(1));
+        String passwordHash = target.getPassword();
+        var backoffice = tokens.generateTokenInfo(target.getUsername(), target.getId(), List.of("ROLE_MANAGER"));
+        var web = tokens.generateTokenInfo(target.getUsername(), target.getId(), List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, "site");
+        mvc.perform(post("/api/backoffice/accounts/{id}/password-expiration/extend", target.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", admin)).andExpect(status().isOk()).andExpect(jsonPath("$.expiresAt").exists());
+        assertThat(target.getPassword()).isEqualTo(passwordHash);
+        assertThat(target.getCredentialsExpiredDate()).isBetween(LocalDateTime.now().plusMonths(6).minusMinutes(1), LocalDateTime.now().plusMonths(6).plusMinutes(1));
+        mvc.perform(get("/api/backoffice/me").header("Origin", "http://localhost:5173").header("Authorization", targetToken)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/token/refresh").contentType("application/json").content("{\"refreshToken\":\"" + backoffice.refreshToken() + "\"}")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + web.accessToken())).andExpect(status().isOk());
+        mvc.perform(post("/api/token/refresh").contentType("application/json").content("{\"refreshToken\":\"" + web.refreshToken() + "\"}")).andExpect(status().isOk());
+    }
+
+    @Test void 만료일_연장은_최고관리자만_가능하고_미설정_패스워드는_거부한다() throws Exception {
+        User target = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", "user").getSingleResult();
+        target.setPassword(null);
+        String manager = token("manager", "ROLE_MANAGER", false, false);
+        mvc.perform(post("/api/backoffice/accounts/{id}/password-expiration/extend", target.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", manager)).andExpect(status().is4xxClientError());
+        String admin = token("admin", "ROLE_ADMIN", true, false);
+        mvc.perform(post("/api/backoffice/accounts/{id}/password-expiration/extend", target.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", admin)).andExpect(status().isConflict());
+        mvc.perform(post("/api/backoffice/accounts/{id}/password-expiration/extend", "00000000-0000-4000-8000-000000000000").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", admin)).andExpect(status().isNotFound());
+    }
+
 }

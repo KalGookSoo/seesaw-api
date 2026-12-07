@@ -14,6 +14,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 
 
@@ -42,6 +44,19 @@ public class BackofficePasswordService {
     public record IssuedPassword(String password, LocalDateTime expiresAt) {
         @Override
         public String toString() { return "IssuedPassword[password=<redacted>, expiresAt=" + expiresAt + "]"; }
+    }
+
+    @Transactional
+    public LocalDateTime extendPasswordExpiry(String id) {
+        User user = users.findByIdForUpdate(id).orElseThrow(() -> new NoSuchElementException("계정을 찾을 수 없습니다."));
+        if (user.getPassword() == null || user.getPassword().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "패스워드가 설정되지 않았습니다. 임시 패스워드를 발급해 주세요.");
+        }
+        LocalDateTime expiresAt = LocalDateTime.now().plusMonths(6);
+        user.setCredentialsExpiredDate(expiresAt);
+        var state = tokenStates.findByUserId(id).orElseGet(() -> tokenStates.save(new BackofficeTokenState(id)));
+        state.invalidate();
+        return expiresAt;
     }
 
     @Transactional

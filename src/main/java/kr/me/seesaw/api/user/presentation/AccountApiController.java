@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 
@@ -40,6 +41,15 @@ public class AccountApiController {
     public ResponseEntity<BackofficePasswordService.IssuedPassword> issueTemporaryPassword(@PathVariable String id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(passwords.issueTemporaryPassword(id));
     }
+
+    @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and hasRole('ADMIN')")
+    @PostMapping("/{id}/password-expiration/extend")
+    @Operation(summary = "패스워드 만료일을 현재 시점부터 6개월로 설정")
+    public ResponseEntity<PasswordExpiryResponse> extendPasswordExpiry(@PathVariable String id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new PasswordExpiryResponse(passwords.extendPasswordExpiry(id)));
+    }
+
+    public record PasswordExpiryResponse(LocalDateTime expiresAt) {}
 
     @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and hasRole('ADMIN')")
     @PostMapping("/{id}/sessions/invalidate")
