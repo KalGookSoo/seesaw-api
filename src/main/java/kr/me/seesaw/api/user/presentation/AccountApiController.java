@@ -2,6 +2,7 @@ package kr.me.seesaw.api.user.presentation;
 
 import kr.me.seesaw.api.user.application.AccountService;
 import kr.me.seesaw.api.user.dto.AccountListResponse;
+import kr.me.seesaw.api.user.dto.AccountDetailResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -12,6 +13,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,6 +28,13 @@ import java.util.Set;
 @Tag(name = "백오피스 계정", description = "최고관리자 계정 조회")
 public class AccountApiController {
     private final AccountService accounts;
+
+    @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and hasRole('ADMIN')")
+    @GetMapping("/{id}")
+    @Operation(summary = "계정 상세 조회", description = "최고관리자에게 계정 상태와 인증 정보를 반환합니다.")
+    public AccountDetailResponse find(@PathVariable String id) {
+        return accounts.find(id);
+    }
 
     @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and hasRole('ADMIN')")
     @GetMapping

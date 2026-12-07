@@ -58,4 +58,21 @@ class AccountApiControllerTest {
         mvc.perform(get("/api/backoffice/accounts").header("Origin", "http://localhost:5173").header("Authorization", token("user", "ROLE_ADMIN", false, false))).andExpect(status().is4xxClientError());
         mvc.perform(get("/api/backoffice/accounts").header("Origin", "http://localhost:5173").header("Authorization", token("user", "ROLE_USER", false, true))).andExpect(status().is4xxClientError());
     }
+
+    @Test void 최고관리자는_계정_상세를_조회하며_패스워드는_노출되지_않는다() throws Exception {
+        String admin = token("admin", "ROLE_ADMIN", true, false);
+        User target = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", "manager").getSingleResult();
+        mvc.perform(get("/api/backoffice/accounts/{id}", target.getId()).header("Origin", "http://localhost:5173").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.username").value("manager"))
+                .andExpect(jsonPath("$.password").doesNotExist());
+        mvc.perform(get("/api/backoffice/accounts/{id}", "00000000-0000-4000-8000-000000000000").header("Origin", "http://localhost:5173").header("Authorization", admin))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test void 계정_상세는_다른_역할과_웹_토큰을_거부한다() throws Exception {
+        User target = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", "admin").getSingleResult();
+        mvc.perform(get("/api/backoffice/accounts/{id}", target.getId()).header("Origin", "http://localhost:5173")).andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/backoffice/accounts/{id}", target.getId()).header("Origin", "http://localhost:5173").header("Authorization", token("manager", "ROLE_MANAGER", false, false))).andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/backoffice/accounts/{id}", target.getId()).header("Origin", "http://localhost:5173").header("Authorization", token("user", "ROLE_USER", false, true))).andExpect(status().is4xxClientError());
+    }
 }
