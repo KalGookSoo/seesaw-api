@@ -51,3 +51,4 @@ node_modules
 
 # Local work reports and templates
 /reports/
+/AGENTS.md
