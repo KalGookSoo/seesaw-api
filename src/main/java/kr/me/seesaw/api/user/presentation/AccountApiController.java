@@ -1,0 +1,57 @@
+package kr.me.seesaw.api.user.presentation;
+
+import kr.me.seesaw.api.user.application.AccountService;
+import kr.me.seesaw.api.user.dto.AccountListResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/backoffice/accounts")
+@Tag(name = "백오피스 계정", description = "최고관리자 계정 조회")
+public class AccountApiController {
+    private final AccountService accounts;
+
+    @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and hasRole('ADMIN')")
+    @GetMapping
+    @Operation(summary = "계정 목록 조회", description = "최고관리자에게 검색·정렬·페이지 단위 계정 목록을 반환합니다.")
+    public AccountPage findAll(@RequestParam(defaultValue = "all") String field,
+                               @RequestParam(defaultValue = "") String keyword,
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                               @RequestParam(defaultValue = "0") int page,
+                               @RequestParam(defaultValue = "10") int size,
+                               @RequestParam(defaultValue = "recent") String order) {
+        if (!Set.of("all", "username", "name", "email").contains(field) || keyword.length() > 100 || page < 0 || size < 1 || size > 100 || (from != null && to != null && from.isAfter(to)) || LocalDate.MAX.equals(to)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "검색 조건을 확인해 주세요.");
+        }
+        Sort sort = switch (order) {
+            case "recent" -> Sort.by(Sort.Direction.DESC, "createdDate", "id");
+            case "oldest" -> Sort.by(Sort.Direction.ASC, "createdDate", "id");
+            case "name" -> Sort.by(Sort.Direction.ASC, "name", "id");
+            case "nameDesc" -> Sort.by(Sort.Direction.DESC, "name", "id");
+            case "id" -> Sort.by(Sort.Direction.ASC, "username", "id");
+            case "idDesc" -> Sort.by(Sort.Direction.DESC, "username", "id");
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "정렬 조건을 확인해 주세요.");
+        };
+        Page<AccountListResponse> result = accounts.findAll(field, keyword.strip(), from == null ? null : from.atStartOfDay(), to == null ? null : to.plusDays(1).atStartOfDay(), PageRequest.of(page, size, sort));
+        return new AccountPage(result.getContent(), result.getNumber(), result.getTotalPages(), result.getTotalElements());
+    }
+
+    public record AccountPage(List<AccountListResponse> accounts, int page, int totalPages, long totalElements) {}
+}
