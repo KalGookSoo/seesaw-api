@@ -35,7 +35,7 @@ public class DefaultRoleMappingService implements RoleMappingService {
         String username = principalProvider.getAuthentication().getName();
         logger.info("역할 매핑 제거: username={}", username);
 
-        User user = userRepository.findByUsername(username)
+        User user = userRepository.findByUsernameForUpdate(username)
                 .orElseThrow(() -> new NoSuchElementException("해당 계정이 존재하지 않습니다."));
         Collection<RoleMapping> roleMappings = roleMappingRepository.findAllByUserIdAndSiteId(user.getId(), siteId);
         if (roleMappings.isEmpty()) {
