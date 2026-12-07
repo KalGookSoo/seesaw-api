@@ -35,7 +35,10 @@ public class BackofficeSignApiController {
     @PostMapping("/sign-in")
     public ResponseEntity<Void> signIn(@RequestHeader("X-Seesaw-Client") String client, @Valid @RequestBody SignInRequest request, HttpServletResponse response) {
         requireClient(client);
-        setCookies(response, authentication.authenticate(request));
+        JsonWebToken token = authentication.authenticate(request);
+        setCookies(response, token);
+        LocalDateTime expiration = tokens.getPasswordExpiresAt(token.accessToken());
+        response.setHeader("X-Password-Change-Recommended", Boolean.toString(expiration != null && !expiration.isAfter(LocalDateTime.now().plusMonths(1))));
         return ResponseEntity.noContent().build();
     }
 
@@ -49,12 +52,7 @@ public class BackofficeSignApiController {
 
     @PreAuthorize("isAuthenticated() and hasAuthority('TOKEN_PURPOSE_BACKOFFICE')")
     @GetMapping("/me")
-    public BackofficeUserResponse me(Authentication currentAuthentication) {
-        return new BackofficeUserResponse(authentication.getCurrentUser(),
-                passwords.getCredentialsExpiredDate(currentAuthentication.getName()), LocalDateTime.now());
-    }
-
-    public record BackofficeUserResponse(AuthenticatedUserResponse user, LocalDateTime credentialsExpiredDate, LocalDateTime serverTime) {}
+    public AuthenticatedUserResponse me() { return authentication.getCurrentUser(); }
 
     @PreAuthorize("isAuthenticated() and hasAuthority('TOKEN_PURPOSE_BACKOFFICE')")
     @GetMapping("/sites")

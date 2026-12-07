@@ -116,7 +116,8 @@ public class SeesawApiSecurityConfig {
             configuration.setAllowedHeaders(List.of("*"));
             configuration.setExposedHeaders(Arrays.asList(
                     HttpHeaders.AUTHORIZATION,
-                    HttpHeaders.CONTENT_TYPE
+                    HttpHeaders.CONTENT_TYPE,
+                    "X-Password-Change-Recommended"
             ));
 
             // 인증 정보 허용

@@ -11,7 +11,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -20,13 +19,6 @@ public class BackofficePasswordService {
     private final PasswordEncoder passwordEncoder;
     private final BackofficeTokenStateRepository tokenStates;
     private final JwtTokenProvider tokenProvider;
-
-    @Transactional(readOnly = true)
-    public LocalDateTime getCredentialsExpiredDate(String username) {
-        return users.findByUsername(username)
-                .orElseThrow(() -> new BadCredentialsException("인증이 만료되었습니다."))
-                .getCredentialsExpiredDate();
-    }
 
     @Transactional
     public void changePassword(String username, long tokenVersion, ChangePasswordRequest request) {

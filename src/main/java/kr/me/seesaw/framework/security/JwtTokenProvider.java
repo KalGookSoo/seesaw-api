@@ -13,6 +13,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
@@ -49,7 +50,7 @@ public class JwtTokenProvider {
                 .stream()
                 .map(GrantedAuthority::getAuthority)
                 .toList();
-        return generateTokenInfo(userPrincipal.getUsername(), userPrincipal.getUser().getId(), authorities, Purpose.BACKOFFICE, null, version);
+        return generateTokenInfo(userPrincipal.getUsername(), userPrincipal.getUser().getId(), authorities, Purpose.BACKOFFICE, null, version, userPrincipal.getUser().getCredentialsExpiredDate());
     }
 
     public JsonWebToken generateTokenInfo(String username, String userId, Collection<String> authorities) {
@@ -62,18 +63,18 @@ public class JwtTokenProvider {
 
     public JsonWebToken generateTokenInfo(UserPrincipal principal, Purpose purpose, String siteId, long version) {
         Collection<String> authorities = principal.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList();
-        return generateTokenInfo(principal.getUsername(), principal.getUser().getId(), authorities, purpose, siteId, version);
+        return generateTokenInfo(principal.getUsername(), principal.getUser().getId(), authorities, purpose, siteId, version, purpose == Purpose.BACKOFFICE ? principal.getUser().getCredentialsExpiredDate() : null);
     }
 
     public JsonWebToken generateTokenInfo(String username, String userId, Collection<String> authorities, Purpose purpose, String siteId) {
-        return generateTokenInfo(username, userId, authorities, purpose, siteId, 0L);
+        return generateTokenInfo(username, userId, authorities, purpose, siteId, 0L, null);
     }
 
-    private JsonWebToken generateTokenInfo(String username, String userId, Collection<String> authorities, Purpose purpose, String siteId, long version) {
+    private JsonWebToken generateTokenInfo(String username, String userId, Collection<String> authorities, Purpose purpose, String siteId, long version, LocalDateTime passwordExpiresAt) {
         if (purpose == null || (purpose == Purpose.WEB && (siteId == null || siteId.isBlank()))) {
             throw new IllegalArgumentException("토큰 용도 또는 사이트가 올바르지 않습니다.");
         }
-        String accessToken = generateAccessToken(username, userId, authorities, purpose, siteId, version);
+        String accessToken = generateAccessToken(username, userId, authorities, purpose, siteId, version, passwordExpiresAt);
         String refreshToken = generateRefreshToken(username, purpose, siteId, version);
         return new JsonWebToken(accessToken, refreshToken, ACCESS_TOKEN_EXPIRATION);
     }
@@ -81,7 +82,7 @@ public class JwtTokenProvider {
     /**
      * 계정 인증 주체 정보를 암호화한 액세스 토큰을 반환합니다.
      */
-    private String generateAccessToken(String username, String userId, Collection<String> authorities, Purpose purpose, String siteId, long version) {
+    private String generateAccessToken(String username, String userId, Collection<String> authorities, Purpose purpose, String siteId, long version, LocalDateTime passwordExpiresAt) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + ACCESS_TOKEN_EXPIRATION);
         SecretKey secretKey = Keys.hmacShaKeyFor(this.secretKey.getBytes(StandardCharsets.UTF_8));
@@ -93,6 +94,7 @@ public class JwtTokenProvider {
                 .claim("tokenType", "ACCESS")
                 .claim("purpose", purpose.name())
                 .claim("backofficeVersion", purpose == Purpose.BACKOFFICE ? version : null)
+                .claim("passwordExpiresAt", passwordExpiresAt == null ? null : passwordExpiresAt.toString())
                 .claim("siteId", siteId)
                 .setIssuedAt(now)
                 .setExpiration(expiryDate)
@@ -200,6 +202,14 @@ public class JwtTokenProvider {
         Claims claims = Jwts.parserBuilder().setSigningKey(Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8)))
                 .build().parseClaimsJws(token).getBody();
         return version(claims, validateClaims(claims, "ACCESS"));
+    }
+
+    public LocalDateTime getPasswordExpiresAt(String token) {
+        Claims claims = Jwts.parserBuilder().setSigningKey(Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8)))
+                .build().parseClaimsJws(token).getBody();
+        if (validateClaims(claims, "ACCESS") != Purpose.BACKOFFICE) throw new BadCredentialsException("토큰 용도가 올바르지 않습니다.");
+        String value = claims.get("passwordExpiresAt", String.class);
+        return value == null ? null : LocalDateTime.parse(value);
     }
 
     private Long version(Claims claims, Purpose purpose) {
