@@ -16,7 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-@ActiveProfiles("test") @Import(TestDataInitializerConfig.class) @SpringBootTest @DirtiesContext
+@ActiveProfiles("test") @Import(TestDataInitializerConfig.class) @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:staff_delegation_race;MODE=PostgreSQL") @DirtiesContext
 class StaffDelegationRaceTest {
     @Autowired StaffDelegationService staff;
     @Autowired UserRepository users;

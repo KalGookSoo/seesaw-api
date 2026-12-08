@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-@ActiveProfiles("test") @Import(TestDataInitializerConfig.class) @SpringBootTest @DirtiesContext
+@ActiveProfiles("test") @Import(TestDataInitializerConfig.class) @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:manager_delegation_race;MODE=PostgreSQL") @DirtiesContext
 class ManagerDelegationRaceTest {
     @Autowired ManagerDelegationService managers;
     @Autowired UserRepository users;
