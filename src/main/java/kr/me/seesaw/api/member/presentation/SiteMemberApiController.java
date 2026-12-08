@@ -3,6 +3,7 @@ package kr.me.seesaw.api.member.presentation;
 import io.swagger.v3.oas.annotations.Operation;
 import kr.me.seesaw.api.member.application.SiteMemberService;
 import kr.me.seesaw.api.member.dto.SiteMemberResponse;
+import kr.me.seesaw.api.security.SiteAuthorizationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -21,6 +22,7 @@ import java.util.List;
 @RequestMapping("/api/backoffice/members")
 public class SiteMemberApiController {
     private final SiteMemberService members;
+    private final SiteAuthorizationService siteAuthorization;
 
     @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and @siteAuthorizationService.canViewSiteMembers(#siteId)")
     @GetMapping
@@ -30,7 +32,7 @@ public class SiteMemberApiController {
         if (siteId.isBlank() || keyword.length() > 100 || page < 0 || size < 1 || size > 100)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "검색 조건을 확인해 주세요.");
         Page<SiteMemberResponse> result = members.findAll(siteId, keyword.strip(), PageRequest.of(page, size, Sort.by("username", "id")));
-        return new SiteMemberPage(result.getContent(), result.getNumber(), result.getTotalPages(), result.getTotalElements());
+        return new SiteMemberPage(result.getContent(), result.getNumber(), result.getTotalPages(), result.getTotalElements(), siteAuthorization.hasManagerRoleForSite(siteId));
     }
-    public record SiteMemberPage(List<SiteMemberResponse> members, int page, int totalPages, long totalElements) {}
+    public record SiteMemberPage(List<SiteMemberResponse> members, int page, int totalPages, long totalElements, boolean canManageStaff) {}
 }

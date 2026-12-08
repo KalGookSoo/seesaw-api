@@ -55,6 +55,8 @@ class SiteMemberApiTest {
                     .andExpect(jsonPath("$.members[0].roles.length()").value(2))
                     .andExpect(jsonPath("$.members[0].password").doesNotExist()).andExpect(jsonPath("$.members[0].contactNumber").doesNotExist());
         }
+        mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",staffToken).param("siteId",site1)).andExpect(status().isOk()).andExpect(jsonPath("$.canManageStaff").value(false));
+        mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",managerToken).param("siteId",site1)).andExpect(status().isOk()).andExpect(jsonPath("$.canManageStaff").value(true));
         mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",managerToken).param("siteId",site1).param("keyword","user@test.local").param("size","1"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.members[0].email").value("user@test.local"));
         mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",adminToken).param("siteId",site2))
