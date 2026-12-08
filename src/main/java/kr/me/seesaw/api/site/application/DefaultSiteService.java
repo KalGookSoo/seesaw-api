@@ -187,8 +187,15 @@ public class DefaultSiteService implements SiteService {
     public SiteResponse updateSite(String id, CreateSiteRequest command) throws IOException {
         logger.info("사이트 수정: id={}, command={}", id, command);
         Site site = siteRepository.getReferenceById(id);
+        String domainName = command.getDomainName().toLowerCase(java.util.Locale.ROOT);
+        if (command.getName().length() > 255 || domainName.length() > 253 || !domainName.matches("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "사이트 이름 또는 도메인 형식을 확인해 주세요.");
+        }
+        if (siteRepository.findByDomainName(domainName).filter(existing -> !existing.getId().equals(id)).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 등록된 도메인입니다.");
+        }
         site.setName(command.getName());
-        site.setDomainName(command.getDomainName());
+        site.setDomainName(domainName);
         site.setDescription(command.getDescription());
         site.setDistributionCode(command.getDistributionCode());
         site.setSearchEngineExposed(command.isSearchEngineExposed());

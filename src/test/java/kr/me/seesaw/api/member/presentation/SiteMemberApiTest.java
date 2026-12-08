@@ -88,6 +88,22 @@ class SiteMemberApiTest {
                 .andExpect(status().is4xxClientError());
     }
 
+    @Test void 백오피스_사이트_수정은_해당_사이트_관리자만_허용한다() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/backoffice/sites/{id}", site1)
+                        .param("name", "수정한 사이트").param("domainName", "test1.local")
+                        .param("distributionCode", "분류").param("searchEngineExposed", "true").param("imageExposed", "false").header("Origin", ORIGIN)
+                        .cookie(new jakarta.servlet.http.Cookie("SEESAW_BACKOFFICE_ACCESS_TOKEN", managerToken.substring(7))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("수정한 사이트"))
+                .andExpect(jsonPath("$.distributionCode").value("분류"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/backoffice/sites/{id}", site2)
+                        .param("name", "수정한 사이트").param("domainName", "test2.local").param("searchEngineExposed", "false").param("imageExposed", "false").header("Origin", ORIGIN)
+                        .cookie(new jakarta.servlet.http.Cookie("SEESAW_BACKOFFICE_ACCESS_TOKEN", managerToken.substring(7))))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/backoffice/sites/{id}", site1)
+                        .param("name", "수정한 사이트").param("domainName", "test1.local").param("searchEngineExposed", "false").param("imageExposed", "false").header("Origin", ORIGIN)
+                        .header("Authorization", webToken)).andExpect(status().is4xxClientError());
+    }
+
     @Test void 사이트_역할이_없는_백오피스_계정도_사이트를_생성하고_회원과_관리자가_된다() throws Exception {
         User member = new User(); member.setUsername("new-site-owner"); em.persist(member); em.flush();
         em.persist(new BackofficeTokenState(member.getId())); em.flush();

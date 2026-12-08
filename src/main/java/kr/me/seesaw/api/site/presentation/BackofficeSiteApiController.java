@@ -28,6 +28,15 @@ public class BackofficeSiteApiController {
         return ResponseEntity.ok(siteService.getSiteById(id));
     }
 
+    @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and @siteAuthorizationService.hasManagerRoleForSite(#id)")
+    @PostMapping("/{id}")
+    public ResponseEntity<SiteResponse> updateSite(@PathVariable String id, @Valid CreateSiteRequest command) throws IOException {
+        if (command.hasProfileImage() || command.hasBackgroundImage()) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "이미지 수정은 지원하지 않습니다.");
+        }
+        return ResponseEntity.ok(siteService.updateSite(id, command));
+    }
+
     @PreAuthorize("isAuthenticated() and hasAuthority('TOKEN_PURPOSE_BACKOFFICE')")
     @PostMapping
     public ResponseEntity<SiteResponse> createSite(@Valid CreateSiteRequest command) throws IOException {
