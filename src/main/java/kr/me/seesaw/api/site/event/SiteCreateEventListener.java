@@ -37,14 +37,15 @@ public class SiteCreateEventListener {
         User user = userRepository.findByUsername(event.username())
                 .orElseThrow(() -> new NoSuchElementException("사용자를 찾을 수 없습니다. username: " + event.username()));
 
-        Role managerRole = roleRepository.findByName(RoleName.ROLE_MANAGER.name())
-                .orElseThrow(() -> new NoSuchElementException("관리자 역할이 없습니다."));
-
-        RoleMapping roleMapping = new RoleMapping();
-        roleMapping.setRole(managerRole);
-        roleMapping.setUser(user);
-        roleMapping.setSite(site);
-        user.addRole(roleMapping);
+        for (RoleName roleName : new RoleName[]{RoleName.ROLE_USER, RoleName.ROLE_MANAGER}) {
+            Role role = roleRepository.findByName(roleName.name())
+                    .orElseThrow(() -> new NoSuchElementException("사이트 역할이 없습니다: " + roleName));
+            RoleMapping roleMapping = new RoleMapping();
+            roleMapping.setRole(role);
+            roleMapping.setUser(user);
+            roleMapping.setSite(site);
+            user.addRole(roleMapping);
+        }
         userRepository.save(user);
     }
 

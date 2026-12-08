@@ -1,0 +1,77 @@
+package kr.me.seesaw.api.member.presentation;
+
+import jakarta.persistence.EntityManager;
+import kr.me.seesaw.core.domain.mapping.RoleMapping;
+import kr.me.seesaw.core.domain.role.Role;
+import kr.me.seesaw.core.domain.site.Site;
+import kr.me.seesaw.core.domain.systemadministrator.SystemAdministrator;
+import kr.me.seesaw.core.domain.token.BackofficeTokenState;
+import kr.me.seesaw.core.domain.user.User;
+import kr.me.seesaw.framework.TestDataInitializerConfig;
+import kr.me.seesaw.framework.security.JwtTokenProvider;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@ActiveProfiles("test") @AutoConfigureMockMvc @Import(TestDataInitializerConfig.class) @SpringBootTest @Transactional
+class SiteMemberApiTest {
+    @Autowired MockMvc mvc;
+    @Autowired EntityManager em;
+    @Autowired JwtTokenProvider tokens;
+    @Autowired kr.me.seesaw.api.site.event.SiteCreateEventListener siteCreateListener;
+    String site1, site2, managerToken, staffToken, userToken, adminToken, webToken;
+    static final String ORIGIN = "http://localhost:5173";
+    User user(String name) { return em.createQuery("select u from User u where u.username=:name", User.class).setParameter("name",name).getSingleResult(); }
+    Role role(String name) { return em.createQuery("select r from Role r where r.name=:name", Role.class).setParameter("name",name).getSingleResult(); }
+    String token(User user, List<String> roles) { return "Bearer " + tokens.generateTokenInfo(user.getUsername(), user.getId(), roles).accessToken(); }
+    void map(User user, Site site, Role role) { RoleMapping mapping = new RoleMapping(); mapping.setUser(user); mapping.setSite(site); mapping.setRole(role); em.persist(mapping); }
+    @BeforeEach void setup() {
+        Site one = em.createQuery("select s from Site s where s.domainName='test1.local'", Site.class).getSingleResult();
+        Site two = em.createQuery("select s from Site s where s.domainName='test2.local'", Site.class).getSingleResult();
+        site1 = one.getId(); site2 = two.getId();
+        User admin = user("admin"), manager = user("manager"), member = user("user");
+        if (em.createQuery("select r from Role r where r.name='ROLE_STAFF'", Role.class).getResultList().isEmpty()) { Role r = new Role(); r.setName("ROLE_STAFF"); r.setAlias("스태프"); em.persist(r); em.flush(); }
+        map(manager, one, role("ROLE_USER")); map(member, one, role("ROLE_STAFF"));
+        em.persist(new SystemAdministrator(admin));
+        for (User u : List.of(admin,manager,member)) em.persist(new BackofficeTokenState(u.getId()));
+        em.flush();
+        managerToken = token(manager,List.of("ROLE_MANAGER")); staffToken = token(member,List.of("ROLE_USER","ROLE_STAFF"));
+        userToken = token(member,List.of("ROLE_USER")); adminToken = token(admin,List.of("ROLE_ADMIN"));
+        webToken = "Bearer " + tokens.generateTokenInfo(manager.getUsername(), manager.getId(), List.of("ROLE_MANAGER"), JwtTokenProvider.Purpose.WEB, site1).accessToken();
+    }
+    @Test void 매니저와_스태프는_사이트_가입회원만_중복없이_조회한다() throws Exception {
+        for (String token : List.of(managerToken, staffToken, adminToken)) {
+            mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",token).param("siteId",site1))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
+                    .andExpect(jsonPath("$.members[0].roles.length()").value(2))
+                    .andExpect(jsonPath("$.members[0].password").doesNotExist()).andExpect(jsonPath("$.members[0].contactNumber").doesNotExist());
+        }
+        mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",managerToken).param("siteId",site1).param("keyword","user@test.local").param("size","1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.members[0].email").value("user@test.local"));
+        mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",adminToken).param("siteId",site2))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+    }
+    @Test void 다른_사이트와_일반회원_웹토큰_사이트누락을_거부한다() throws Exception {
+        mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",managerToken).param("siteId",site2)).andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",webToken).param("siteId",site1)).andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",token(user("admin"), List.of("ROLE_USER"))).param("siteId",site1)).andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",userToken).param("siteId",site2)).andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",adminToken)).andExpect(status().is4xxClientError());
+    }
+    @Test void 사이트_생성자는_USER와_MANAGER를_함께_부여받는다() {
+        siteCreateListener.onSiteCreated(new kr.me.seesaw.api.site.SiteCreatedEvent(site2, "manager"));
+        em.flush();
+        var roleNames = em.createQuery("select m.role.name from RoleMapping m where m.site.id=:site and m.user.username='manager'", String.class).setParameter("site", site2).getResultList();
+        org.assertj.core.api.Assertions.assertThat(roleNames).containsExactlyInAnyOrder("ROLE_USER", "ROLE_MANAGER");
+    }
+
+}

@@ -44,6 +44,10 @@ public class SiteAuthorizationService {
         return hasRoleForSite(siteId, List.of(RoleName.ROLE_USER, RoleName.ROLE_MANAGER));
     }
 
+    public boolean canViewSiteMembers(String siteId) {
+        return hasRoleForSite(siteId, List.of(RoleName.ROLE_MANAGER, RoleName.ROLE_STAFF));
+    }
+
     public boolean hasManagerRoleForSite(String siteId) {
         return hasRoleForSite(siteId, List.of(RoleName.ROLE_MANAGER));
     }
