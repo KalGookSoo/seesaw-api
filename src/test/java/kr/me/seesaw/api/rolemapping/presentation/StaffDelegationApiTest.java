@@ -84,4 +84,14 @@ class StaffDelegationApiTest {
         mvc.perform(delete(path(site1,user("manager").getId())).header("Origin",ORIGIN).header("Authorization",staffToken)).andExpect(status().is4xxClientError());
     }
 
+    @Test void 엔터티_고유_인덱스는_동일한_사용자_사이트_역할의_중복을_막는다() {
+        var role = em.createQuery("select r from Role r where r.name='ROLE_STAFF'", Role.class).getSingleResult();
+        var site = em.find(kr.me.seesaw.core.domain.site.Site.class, site1);
+        var target = user("user");
+        var first = new kr.me.seesaw.core.domain.mapping.RoleMapping(); first.setUser(target); first.setSite(site); first.setRole(role);
+        var second = new kr.me.seesaw.core.domain.mapping.RoleMapping(); second.setUser(target); second.setSite(site); second.setRole(role);
+        em.persist(first); em.persist(second);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> em.flush()).isInstanceOf(jakarta.persistence.PersistenceException.class);
+    }
+
 }
