@@ -103,14 +103,25 @@ public class DefaultSiteService implements SiteService {
     public List<SiteResponse> getManageableSites(String username) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new NoSuchElementException("계정을 찾을 수 없습니다."));
+        List<Site> sites;
         if (systemAdministratorRepository.existsByUserId(user.getId())) {
-            return siteRepository.findAll().stream().map(SiteResponse::new).toList();
+            sites = siteRepository.findAll();
+        } else {
+            List<String> siteIds = user.getRoleMappings().stream()
+                    .filter(mapping -> mapping.getSite() != null && mapping.getRole() != null)
+                    .filter(mapping -> "ROLE_MANAGER".equals(mapping.getRole().getName()) || "ROLE_STAFF".equals(mapping.getRole().getName()))
+                    .map(mapping -> mapping.getSite().getId()).distinct().toList();
+            sites = siteRepository.findAllByIdIn(siteIds);
         }
-        List<String> siteIds = user.getRoleMappings().stream()
-                .filter(mapping -> mapping.getSite() != null && mapping.getRole() != null)
-                .filter(mapping -> "ROLE_MANAGER".equals(mapping.getRole().getName()) || "ROLE_STAFF".equals(mapping.getRole().getName()))
-                .map(mapping -> mapping.getSite().getId()).distinct().toList();
-        return siteRepository.findAllByIdIn(siteIds).stream().map(SiteResponse::new).toList();
+        if (sites.isEmpty()) return List.of();
+        var profiles = attachmentRepository.findAllByReferenceIdIn(sites.stream().map(Site::getId).toList()).stream()
+                .filter(attachment -> Attachment.Type.PROFILE.getPath().equals(attachment.getPathName()) || Attachment.Type.INLINE_IMAGE.getPath().equals(attachment.getPathName()))
+                .collect(java.util.stream.Collectors.groupingBy(Attachment::getReferenceId));
+        return sites.stream().map(site -> {
+            SiteResponse response = new SiteResponse(site);
+            profiles.getOrDefault(site.getId(), List.of()).stream().map(AttachmentResponse::new).forEach(response::addAttachment);
+            return response;
+        }).toList();
     }
 
     @Override

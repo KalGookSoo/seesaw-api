@@ -80,6 +80,9 @@ class SiteMemberApiTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(site1))
                 .andExpect(jsonPath("$.profileImage.id").value(profile.getId()))
                 .andExpect(jsonPath("$.backgroundImage.id").value(background.getId()));
+        mvc.perform(get("/api/backoffice/sites").header("Origin", ORIGIN)
+                        .cookie(new jakarta.servlet.http.Cookie("SEESAW_BACKOFFICE_ACCESS_TOKEN", adminToken.substring(7))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + site1 + "')].profileImage.id").value(profile.getId()));
         mvc.perform(get("/api/backoffice/sites/{id}/details", site1).header("Origin", ORIGIN)
                         .cookie(new jakarta.servlet.http.Cookie("SEESAW_BACKOFFICE_ACCESS_TOKEN", managerToken.substring(7))))
                 .andExpect(status().is4xxClientError());
