@@ -71,9 +71,15 @@ class SiteMemberApiTest {
     }
 
     @Test void 전역_사이트_상세는_백오피스_최고관리자에게만_허용한다() throws Exception {
+        var profile = new kr.me.seesaw.core.domain.attachment.Attachment();
+        profile.setReferenceId(site1); profile.setPathName("/images"); profile.setName("profile.png"); profile.setOriginalName("profile.png"); profile.setMimeType("image/png"); em.persist(profile);
+        var background = new kr.me.seesaw.core.domain.attachment.Attachment();
+        background.setReferenceId(site1); background.setPathName("/backgroundImages"); background.setName("background.png"); background.setOriginalName("background.png"); background.setMimeType("image/png"); em.persist(background); em.flush();
         mvc.perform(get("/api/backoffice/sites/{id}/details", site1).header("Origin", ORIGIN)
                         .cookie(new jakarta.servlet.http.Cookie("SEESAW_BACKOFFICE_ACCESS_TOKEN", adminToken.substring(7))))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(site1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(site1))
+                .andExpect(jsonPath("$.profileImage.id").value(profile.getId()))
+                .andExpect(jsonPath("$.backgroundImage.id").value(background.getId()));
         mvc.perform(get("/api/backoffice/sites/{id}/details", site1).header("Origin", ORIGIN)
                         .cookie(new jakarta.servlet.http.Cookie("SEESAW_BACKOFFICE_ACCESS_TOKEN", managerToken.substring(7))))
                 .andExpect(status().is4xxClientError());

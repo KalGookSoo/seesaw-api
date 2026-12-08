@@ -97,7 +97,8 @@ public final class SiteResponse extends AbstractHierarchicalResponse<SiteRespons
 
     public AttachmentResponse getProfileImage() {
         return attachments.stream()
-                .filter(attachment -> Attachment.Type.PROFILE.getPath().equals(attachment.getPathName()))
+                .filter(attachment -> Attachment.Type.PROFILE.getPath().equals(attachment.getPathName())
+                        || Attachment.Type.INLINE_IMAGE.getPath().equals(attachment.getPathName()))
                 .findFirst()
                 .orElse(null);
     }

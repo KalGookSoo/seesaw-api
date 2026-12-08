@@ -61,9 +61,12 @@ public class DefaultSiteService implements SiteService {
     @Override
     public SiteResponse getSiteById(String id) {
         logger.debug("사이트 상세 조회: id={}", id);
-        return siteRepository.findById(id)
-                .map(SiteResponse::new)
+        Site site = siteRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("사이트를 찾을 수 없습니다. id: " + id));
+        SiteResponse response = new SiteResponse(site);
+        attachmentRepository.findAllByReferenceIdIn(Collections.singletonList(id)).stream()
+                .map(AttachmentResponse::new).forEach(response::addAttachment);
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -149,7 +152,7 @@ public class DefaultSiteService implements SiteService {
             attachment.setReferenceId(newSite.getId());
             attachment.setOriginalName(command.getProfileImage().getOriginalFilename());
             attachment.setName(UUID.randomUUID() + "_" + attachment.getOriginalName());
-            attachment.setPathName(Attachment.Type.INLINE_IMAGE.getPath());
+            attachment.setPathName(Attachment.Type.PROFILE.getPath());
             attachment.setMimeType(command.getProfileImage().getContentType());
             attachment.setSize(command.getProfileImage().getSize());
 
@@ -207,7 +210,7 @@ public class DefaultSiteService implements SiteService {
         // 프로필 이미지
         if (command.hasProfileImage()) {
             // 기존 첨부파일 제거
-            List<Attachment> profileImages = attachments.stream().filter(attachment -> Attachment.Type.PROFILE.getPath().equals(attachment.getPathName())).toList();
+            List<Attachment> profileImages = attachments.stream().filter(attachment -> Attachment.Type.PROFILE.getPath().equals(attachment.getPathName()) || Attachment.Type.INLINE_IMAGE.getPath().equals(attachment.getPathName())).toList();
             attachmentRepository.deleteAllInBatch(profileImages);
             attachments.stream().map(attachment -> seesawApiProperties.getFilepath() + attachment.getPathName() + File.separator + attachment.getName()).forEach(fileManager::delete);
 
@@ -216,7 +219,7 @@ public class DefaultSiteService implements SiteService {
             attachment.setReferenceId(site.getId());
             attachment.setOriginalName(command.getProfileImage().getOriginalFilename());
             attachment.setName(UUID.randomUUID() + "_" + attachment.getOriginalName());
-            attachment.setPathName(Attachment.Type.INLINE_IMAGE.getPath());
+            attachment.setPathName(Attachment.Type.PROFILE.getPath());
             attachment.setMimeType(command.getProfileImage().getContentType());
             attachment.setSize(command.getProfileImage().getSize());
 
