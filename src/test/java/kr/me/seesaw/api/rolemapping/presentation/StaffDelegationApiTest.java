@@ -48,7 +48,29 @@ class StaffDelegationApiTest {
     }
     User user(String name) { return em.createQuery("select u from User u where u.username=:name", User.class).setParameter("name", name).getSingleResult(); }
     String path(String site, String user) { return "/api/backoffice/sites/" + site + "/members/" + user + "/staff"; }
+    String managerPath(String site, String user) { return "/api/backoffice/sites/" + site + "/members/" + user + "/manager"; }
     long count(String role) { return em.createQuery("select count(m) from RoleMapping m where m.user.id=:user and m.site.id=:site and m.role.name=:role", Long.class).setParameter("user", userId).setParameter("site", site1).setParameter("role", role).getSingleResult(); }
+
+    @Test void 최고관리자만_관리자를_위임하고_회수하며_USER와_웹_세션은_유지한다() throws Exception {
+        mvc.perform(put(managerPath(site1, userId)).header("Origin", ORIGIN).header("Authorization", manager)).andExpect(status().is4xxClientError());
+        mvc.perform(put(managerPath(site1, userId)).header("Origin", ORIGIN).header("Authorization", web)).andExpect(status().is4xxClientError());
+        mvc.perform(put(managerPath(site2, userId)).header("Origin", ORIGIN).header("Authorization", admin)).andExpect(status().isConflict());
+        var target = user("user");
+        var targetWeb = tokens.generateTokenInfo(target.getUsername(), target.getId(), List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, site1);
+        mvc.perform(put(managerPath(site1, userId)).header("Origin", ORIGIN).header("Authorization", admin)).andExpect(status().isNoContent());
+        mvc.perform(put(managerPath(site1, userId)).header("Origin", ORIGIN).header("Authorization", admin)).andExpect(status().isNoContent());
+        em.flush(); assertThat(count("ROLE_MANAGER")).isEqualTo(1);
+        mvc.perform(delete(managerPath(site1, userId)).header("Origin", ORIGIN).header("Authorization", admin)).andExpect(status().isNoContent());
+        em.flush(); assertThat(count("ROLE_MANAGER")).isZero(); assertThat(count("ROLE_USER")).isEqualTo(1);
+        mvc.perform(get("/api/backoffice/me").header("Origin", ORIGIN).header("Authorization", userToken)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + targetWeb.accessToken())).andExpect(status().isOk());
+    }
+
+    @Test void 마지막_관리자의_회수와_사이트_탈퇴를_막는다() throws Exception {
+        String managerId = user("manager").getId();
+        mvc.perform(delete(managerPath(site1, managerId)).header("Origin", ORIGIN).header("Authorization", admin)).andExpect(status().isConflict());
+        mvc.perform(delete("/api/role-mappings/me").param("siteId", site1).header("Origin", ORIGIN).header("Authorization", manager)).andExpect(status().isConflict());
+    }
 
     @Test void 매니저는_기존_회원에게_중복없이_부여하고_USER를_유지하며_회수한다() throws Exception {
         User target = user("user");

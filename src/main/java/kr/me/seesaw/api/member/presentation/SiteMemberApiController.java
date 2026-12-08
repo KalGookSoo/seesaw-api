@@ -32,7 +32,7 @@ public class SiteMemberApiController {
         if (siteId.isBlank() || keyword.length() > 100 || page < 0 || size < 1 || size > 100)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "검색 조건을 확인해 주세요.");
         Page<SiteMemberResponse> result = members.findAll(siteId, keyword.strip(), PageRequest.of(page, size, Sort.by("username", "id")));
-        return new SiteMemberPage(result.getContent(), result.getNumber(), result.getTotalPages(), result.getTotalElements(), siteAuthorization.hasManagerRoleForSite(siteId));
+        return new SiteMemberPage(result.getContent(), result.getNumber(), result.getTotalPages(), result.getTotalElements(), siteAuthorization.hasManagerRoleForSite(siteId), siteAuthorization.isSystemAdministrator());
     }
-    public record SiteMemberPage(List<SiteMemberResponse> members, int page, int totalPages, long totalElements, boolean canManageStaff) {}
+    public record SiteMemberPage(List<SiteMemberResponse> members, int page, int totalPages, long totalElements, boolean canManageStaff, boolean canManageManager) {}
 }

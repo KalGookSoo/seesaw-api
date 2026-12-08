@@ -62,6 +62,13 @@ class SiteMemberApiTest {
         mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",adminToken).param("siteId",site2))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
     }
+
+    @Test void 관리자_역할_관리_가능_여부는_전역_최고관리자만_참이다() throws Exception {
+        mvc.perform(get("/api/backoffice/members").header("Origin", ORIGIN).header("Authorization", adminToken).param("siteId", site1))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.canManageManager").value(true));
+        mvc.perform(get("/api/backoffice/members").header("Origin", ORIGIN).header("Authorization", managerToken).param("siteId", site1))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.canManageManager").value(false));
+    }
     @Test void 다른_사이트와_일반회원_웹토큰_사이트누락을_거부한다() throws Exception {
         mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",managerToken).param("siteId",site2)).andExpect(status().is4xxClientError());
         mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",webToken).param("siteId",site1)).andExpect(status().is4xxClientError());

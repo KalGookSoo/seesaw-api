@@ -48,6 +48,12 @@ public class SiteAuthorizationService {
         return hasRoleForSite(siteId, List.of(RoleName.ROLE_MANAGER, RoleName.ROLE_STAFF));
     }
 
+    public boolean isSystemAdministrator() {
+        Authentication auth = principalProvider.getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || auth.getAuthorities().stream().noneMatch(a -> "TOKEN_PURPOSE_BACKOFFICE".equals(a.getAuthority())) || auth.getAuthorities().stream().noneMatch(a -> RoleName.ROLE_ADMIN.name().equals(a.getAuthority()))) return false;
+        return userRepository.findByUsername(auth.getName()).map(user -> systemAdministratorRepository.existsByUserId(user.getId())).orElse(false);
+    }
+
     public boolean hasManagerRoleForSite(String siteId) {
         return hasRoleForSite(siteId, List.of(RoleName.ROLE_MANAGER));
     }
