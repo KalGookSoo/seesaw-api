@@ -69,6 +69,30 @@ class SiteMemberApiTest {
         mvc.perform(get("/api/backoffice/members").header("Origin", ORIGIN).header("Authorization", managerToken).param("siteId", site1))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.canManageManager").value(false));
     }
+
+    @Test void 사이트_역할이_없는_백오피스_계정도_사이트를_생성하고_회원과_관리자가_된다() throws Exception {
+        User member = new User(); member.setUsername("new-site-owner"); em.persist(member); em.flush();
+        em.persist(new BackofficeTokenState(member.getId())); em.flush();
+        String noRoles = token(member, List.of());
+        var result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/sites")
+                        .param("name", "새 사이트").param("domainName", "new-site.test").param("searchEngineExposed", "false").param("imageExposed", "false")
+                        .header("Origin", ORIGIN).header("Authorization", noRoles))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("새 사이트")).andReturn();
+        String id = new com.fasterxml.jackson.databind.ObjectMapper().readTree(result.getResponse().getContentAsString()).get("id").asText();
+        em.flush(); em.clear();
+        var roles = em.createQuery("select m.role.name from RoleMapping m where m.user.id = :userId and m.site.id = :siteId", String.class)
+                .setParameter("userId", member.getId()).setParameter("siteId", id).getResultList();
+        org.assertj.core.api.Assertions.assertThat(roles).containsExactlyInAnyOrder("ROLE_USER", "ROLE_MANAGER");
+        mvc.perform(get("/api/backoffice/sites").header("Origin", ORIGIN).header("Authorization", noRoles))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + id + "')]").exists());
+        mvc.perform(get("/api/sites/{id}", id).header("Origin", ORIGIN).header("Authorization", noRoles)).andExpect(status().isOk());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/sites")
+                        .param("name", "중복 사이트").param("domainName", "new-site.test").param("searchEngineExposed", "false").param("imageExposed", "false")
+                        .header("Origin", ORIGIN).header("Authorization", noRoles)).andExpect(status().isConflict());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/sites")
+                        .param("name", "차단 사이트").param("domainName", "denied.test")
+                        .header("Origin", ORIGIN).header("Authorization", webToken)).andExpect(status().is4xxClientError());
+    }
     @Test void 다른_사이트와_일반회원_웹토큰_사이트누락을_거부한다() throws Exception {
         mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",managerToken).param("siteId",site2)).andExpect(status().is4xxClientError());
         mvc.perform(get("/api/backoffice/members").header("Origin",ORIGIN).header("Authorization",webToken).param("siteId",site1)).andExpect(status().is4xxClientError());

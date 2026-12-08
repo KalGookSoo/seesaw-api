@@ -73,7 +73,7 @@ class DefaultSiteServiceTest {
         // given
         CreateSiteRequest createSiteCommand = new CreateSiteRequest(
                 "site-1",
-                "",
+                "site-1.local",
                 "",
                 "",
                 true,
@@ -105,7 +105,7 @@ class DefaultSiteServiceTest {
         // given
         CreateSiteRequest createSiteCommand = new CreateSiteRequest(
                 "site-1",
-                "",
+                "site-1.local",
                 "",
                 "",
                 true,
@@ -136,7 +136,7 @@ class DefaultSiteServiceTest {
         // given
         CreateSiteRequest createSiteCommand = new CreateSiteRequest(
                 "site-1",
-                "",
+                "site-1.local",
                 "",
                 "",
                 true,
