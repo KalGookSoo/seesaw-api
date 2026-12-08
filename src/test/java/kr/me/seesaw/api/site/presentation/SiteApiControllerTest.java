@@ -37,7 +37,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 @ActiveProfiles("test")
 @AutoConfigureMockMvc(addFilters = false)
 @Import({SeesawApiControllerAdvice.class, CurrentSiteContext.class})
-@WebMvcTest(controllers = {SiteApiController.class})
+@WebMvcTest(controllers = {SiteApiController.class, BackofficeSiteApiController.class})
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
 class SiteApiControllerTest {
 
@@ -97,7 +97,7 @@ class SiteApiControllerTest {
                 .thenReturn(Mockito.mock(SiteResponse.class));
 
         mockMvc.perform(
-                        MockMvcRequestBuilders.multipart("/api/sites")
+                        MockMvcRequestBuilders.multipart("/api/backoffice/sites")
                                 .file(profileImage)
                                 .file(backgroundImage)
                                 .param("name", "site-name")

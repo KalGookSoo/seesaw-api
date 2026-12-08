@@ -39,13 +39,6 @@ public class SiteApiController {
         return ResponseEntity.ok(sites);
     }
 
-    @PreAuthorize("isAuthenticated() and hasAuthority('TOKEN_PURPOSE_BACKOFFICE')")
-    @PostMapping
-    public ResponseEntity<SiteResponse> createSite(@Valid CreateSiteRequest command) throws IOException {
-        SiteResponse site = siteService.createSite(command);
-        return ResponseEntity.ok(site);
-    }
-
     @PreAuthorize("@siteAuthorizationService.hasManagerRoleForSite(#id)")
     @GetMapping("/{id}")
     public ResponseEntity<SiteResponse> getSiteById(@PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id) {

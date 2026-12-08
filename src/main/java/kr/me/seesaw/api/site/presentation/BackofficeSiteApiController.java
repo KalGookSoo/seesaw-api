@@ -1,0 +1,28 @@
+package kr.me.seesaw.api.site.presentation;
+
+import jakarta.validation.Valid;
+import kr.me.seesaw.api.site.SiteService;
+import kr.me.seesaw.api.site.dto.CreateSiteRequest;
+import kr.me.seesaw.api.site.dto.SiteResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.io.IOException;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/backoffice/sites")
+public class BackofficeSiteApiController {
+
+    private final SiteService siteService;
+
+    @PreAuthorize("isAuthenticated() and hasAuthority('TOKEN_PURPOSE_BACKOFFICE')")
+    @PostMapping
+    public ResponseEntity<SiteResponse> createSite(@Valid CreateSiteRequest command) throws IOException {
+        return ResponseEntity.ok(siteService.createSite(command));
+    }
+}
