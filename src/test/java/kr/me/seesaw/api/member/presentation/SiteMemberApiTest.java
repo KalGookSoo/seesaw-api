@@ -70,6 +70,18 @@ class SiteMemberApiTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.canManageManager").value(false));
     }
 
+    @Test void 전역_사이트_상세는_백오피스_최고관리자에게만_허용한다() throws Exception {
+        mvc.perform(get("/api/backoffice/sites/{id}/details", site1).header("Origin", ORIGIN)
+                        .cookie(new jakarta.servlet.http.Cookie("SEESAW_BACKOFFICE_ACCESS_TOKEN", adminToken.substring(7))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(site1));
+        mvc.perform(get("/api/backoffice/sites/{id}/details", site1).header("Origin", ORIGIN)
+                        .cookie(new jakarta.servlet.http.Cookie("SEESAW_BACKOFFICE_ACCESS_TOKEN", managerToken.substring(7))))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/backoffice/sites/{id}/details", site1).header("Origin", ORIGIN)
+                        .header("Authorization", webToken))
+                .andExpect(status().is4xxClientError());
+    }
+
     @Test void 사이트_역할이_없는_백오피스_계정도_사이트를_생성하고_회원과_관리자가_된다() throws Exception {
         User member = new User(); member.setUsername("new-site-owner"); em.persist(member); em.flush();
         em.persist(new BackofficeTokenState(member.getId())); em.flush();
