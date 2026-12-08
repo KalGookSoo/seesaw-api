@@ -37,6 +37,36 @@ class AccountApiControllerTest {
     @Autowired PasswordEncoder encoder;
     @Autowired ObjectMapper mapper;
 
+    @Test void 연결_사이트는_최고관리자만_조회하며_없는_계정은_404이다() throws Exception {
+        String admin = token("admin", "ROLE_ADMIN", true, false);
+        User target = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", "manager").getSingleResult();
+        mvc.perform(get("/api/backoffice/accounts/{id}/sites", target.getId()).header("Origin", "http://localhost:5173").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isArray())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("ROLE_ADMIN"))));
+        mvc.perform(get("/api/backoffice/accounts/{id}/sites", "00000000-0000-4000-8000-000000000000").header("Origin", "http://localhost:5173").header("Authorization", admin)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/backoffice/accounts/{id}/sites", target.getId()).header("Origin", "http://localhost:5173").header("Authorization", token("user", "ROLE_USER", false, true))).andExpect(status().is4xxClientError());
+    }
+
+    @Test void 계정별_사이트는_실제_매핑된_역할만_사이트별로_묶는다() throws Exception {
+        String admin = token("admin", "ROLE_ADMIN", true, false);
+        User target = em.createQuery("select u from User u where u.username = 'manager'", User.class).getSingleResult();
+        var site = em.createQuery("select s from Site s where s.domainName = 'test2.local'", kr.me.seesaw.core.domain.site.Site.class).getSingleResult();
+        var role = em.createQuery("select r from Role r where r.name = 'ROLE_USER'", kr.me.seesaw.core.domain.role.Role.class).getSingleResult();
+        var mapping = new kr.me.seesaw.core.domain.mapping.RoleMapping();
+        mapping.setUser(target); mapping.setSite(site); mapping.setRole(role); em.persist(mapping); em.flush();
+        var result = mvc.perform(get("/api/backoffice/accounts/{id}/sites", target.getId()).header("Origin", "http://localhost:5173").header("Authorization", admin))
+                .andExpect(status().isOk()).andReturn();
+        var entries = mapper.readTree(result.getResponse().getContentAsString());
+        long count = 0;
+        for (var entry : entries) {
+            if (site.getId().equals(entry.get("id").asText())) {
+                count++;
+                assertThat(entry.get("roles").toString()).contains("ROLE_USER").doesNotContain("ROLE_ADMIN");
+            }
+        }
+        assertThat(count).isEqualTo(1);
+    }
+
     private String token(String username, String role, boolean admin, boolean web) {
         User user = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", username).getSingleResult();
         if (admin) em.persist(new SystemAdministrator(user));

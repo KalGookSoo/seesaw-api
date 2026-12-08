@@ -7,6 +7,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.web.bind.annotation.PostMapping;
 import kr.me.seesaw.api.user.dto.AccountListResponse;
 import kr.me.seesaw.api.user.dto.AccountDetailResponse;
+import kr.me.seesaw.api.user.dto.AccountSiteResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,13 @@ import java.util.Set;
 public class AccountApiController {
     private final AccountService accounts;
     private final BackofficePasswordService passwords;
+
+    @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and hasRole('ADMIN')")
+    @GetMapping("/{id}/sites")
+    @Operation(summary = "계정에 연결된 사이트와 역할 조회")
+    public List<AccountSiteResponse> findSites(@PathVariable String id) {
+        return accounts.findSites(id);
+    }
 
     @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and hasRole('ADMIN')")
     @PostMapping("/{id}/temporary-password")
