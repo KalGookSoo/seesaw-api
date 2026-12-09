@@ -1,5 +1,9 @@
 package kr.me.seesaw.api.site.application;
 
+import org.springframework.data.domain.Sort;
+import kr.me.seesaw.core.domain.mapping.RoleMappingRepository;
+import kr.me.seesaw.core.domain.category.CategoryRepository;
+import kr.me.seesaw.api.site.SiteNotEmptyException;
 import kr.me.seesaw.api.site.SiteService;
 import kr.me.seesaw.api.site.dto.CreateSiteRequest;
 import kr.me.seesaw.framework.context.properties.SeesawApiProperties;
@@ -44,6 +48,8 @@ public class DefaultSiteService implements SiteService {
     private final SeesawApiProperties seesawApiProperties;
 
     private final SiteRepository siteRepository;
+    private final CategoryRepository categoryRepository;
+    private final RoleMappingRepository roleMappingRepository;
 
     private final AttachmentRepository attachmentRepository;
 
@@ -276,11 +282,16 @@ public class DefaultSiteService implements SiteService {
     @Override
     public void deleteSite(String id) {
         logger.info("사이트 삭제: id={}", id);
+        // 카테고리(게시글·일정 포함)는 먼저 정리해야 한다
+        if (!categoryRepository.findAllBySiteId(id, Sort.unsorted()).isEmpty()) {
+            throw new SiteNotEmptyException(id);
+        }
         // 첨부파일 삭제
         List<Attachment> attachments = attachmentRepository.findAllByReferenceIdIn(Collections.singletonList(id));
         attachmentRepository.deleteAllInBatch(attachments);
         attachments.stream().map(attachment -> seesawApiProperties.getFilepath() + attachment.getPathName() + File.separator + attachment.getName()).forEach(fileManager::delete);
 
+        roleMappingRepository.deleteAllBySiteId(id);
         siteRepository.deleteById(id);
     }
 

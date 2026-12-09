@@ -39,6 +39,8 @@ import java.nio.file.Path;
         SiteRepositoryImpl.class,
         AttachmentRepositoryImpl.class,
         UserRepositoryImpl.class,
+        kr.me.seesaw.core.domain.category.persistence.CategoryRepositoryImpl.class,
+        kr.me.seesaw.core.domain.mapping.persistence.RoleMappingRepositoryImpl.class,
         LocalFileManager.class,
         AnonymousPrincipalProvider.class
 })
