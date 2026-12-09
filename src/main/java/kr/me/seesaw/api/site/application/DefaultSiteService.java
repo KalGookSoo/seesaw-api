@@ -1,5 +1,10 @@
 package kr.me.seesaw.api.site.application;
 
+import kr.me.seesaw.core.domain.notification.WebPushSubscriptionRepository;
+import kr.me.seesaw.core.domain.notification.NotificationSubscriptionRepository;
+import kr.me.seesaw.core.domain.notification.NotificationPreferenceRepository;
+import kr.me.seesaw.core.domain.notification.NotificationRepository;
+import kr.me.seesaw.core.domain.notification.NotificationDeliveryRepository;
 import org.springframework.data.domain.Sort;
 import kr.me.seesaw.core.domain.mapping.RoleMappingRepository;
 import kr.me.seesaw.core.domain.category.CategoryRepository;
@@ -50,6 +55,11 @@ public class DefaultSiteService implements SiteService {
     private final SiteRepository siteRepository;
     private final CategoryRepository categoryRepository;
     private final RoleMappingRepository roleMappingRepository;
+    private final NotificationDeliveryRepository notificationDeliveryRepository;
+    private final NotificationRepository notificationRepository;
+    private final NotificationPreferenceRepository notificationPreferenceRepository;
+    private final NotificationSubscriptionRepository notificationSubscriptionRepository;
+    private final WebPushSubscriptionRepository webPushSubscriptionRepository;
 
     private final AttachmentRepository attachmentRepository;
 
@@ -291,6 +301,12 @@ public class DefaultSiteService implements SiteService {
         attachmentRepository.deleteAllInBatch(attachments);
         attachments.stream().map(attachment -> seesawApiProperties.getFilepath() + attachment.getPathName() + File.separator + attachment.getName()).forEach(fileManager::delete);
 
+        // 저작물이 아닌 알림·구독 데이터는 FK 순서대로 함께 정리한다
+        notificationDeliveryRepository.deleteAllByNotificationSiteId(id);
+        notificationRepository.deleteAllBySiteId(id);
+        notificationPreferenceRepository.deleteAllBySiteId(id);
+        notificationSubscriptionRepository.deleteAllBySiteId(id);
+        webPushSubscriptionRepository.deleteAllBySiteId(id);
         roleMappingRepository.deleteAllBySiteId(id);
         siteRepository.deleteById(id);
     }

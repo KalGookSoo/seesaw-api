@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManager;
 import kr.me.seesaw.core.domain.category.Category;
 import kr.me.seesaw.core.domain.category.CategoryType;
 import kr.me.seesaw.core.domain.mapping.RoleMapping;
+import kr.me.seesaw.core.domain.notification.*;
 import kr.me.seesaw.core.domain.role.Role;
 import kr.me.seesaw.core.domain.site.Site;
 import kr.me.seesaw.core.domain.token.BackofficeTokenState;
@@ -109,6 +110,27 @@ class SiteDeleteApiTest {
 
         em.flush(); em.clear();
         assertThat(em.find(Site.class, site.getId())).isNotNull();
+    }
+
+    @Test
+    void 알림과_구독_데이터가_있는_사이트도_함께_정리하고_삭제한다() throws Exception {
+        Site managed = em.find(Site.class, site.getId());
+        User user = em.find(User.class, owner.getId());
+        Notification notification = new Notification(); notification.setSite(managed); notification.setRecipient(user); notification.setType(NotificationType.ARTICLE_CREATED); notification.setTitle("알림"); notification.setMessage("본문"); notification.setSourceEventId("event-1"); em.persist(notification);
+        NotificationDelivery delivery = new NotificationDelivery(); delivery.setNotification(notification); delivery.setChannel(NotificationChannel.IN_APP); em.persist(delivery);
+        NotificationPreference preference = new NotificationPreference(); preference.setSite(managed); preference.setUser(user); preference.setType(NotificationType.ARTICLE_CREATED); em.persist(preference);
+        em.persist(new WebPushSubscription(managed, user, "https://push.example/endpoint", "p256dh", "auth", "test"));
+        em.flush(); em.clear();
+
+        mvc.perform(delete("/api/backoffice/sites/{id}", site.getId()).header("Origin", ORIGIN).header("Authorization", ownerToken))
+                .andExpect(status().isNoContent());
+
+        em.flush(); em.clear();
+        assertThat(em.find(Site.class, site.getId())).isNull();
+        for (String entity : List.of("Notification", "NotificationPreference", "WebPushSubscription")) {
+            assertThat(em.createQuery("select count(e) from " + entity + " e where e.site.id = :siteId", Long.class).setParameter("siteId", site.getId()).getSingleResult()).as(entity).isZero();
+        }
+        assertThat(em.createQuery("select count(d) from NotificationDelivery d where d.notification.site.id = :siteId", Long.class).setParameter("siteId", site.getId()).getSingleResult()).isZero();
     }
 
     private long mappingCount() {
