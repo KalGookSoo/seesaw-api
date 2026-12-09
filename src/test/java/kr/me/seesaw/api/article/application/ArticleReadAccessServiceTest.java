@@ -38,8 +38,8 @@ class ArticleReadAccessServiceTest {
     void 회원은_불용_카테고리에서도_본인_글만_읽는다() {
         when(sites.isMemberOfSite("site-a")).thenReturn(true);
         category.setExposed(false);
-        Article mine = new Article(); mine.setCategory(category); mine.setCreatedBy("author");
-        Article other = new Article(); other.setCategory(category); other.setCreatedBy("other");
+        Article mine = new Article(); mine.setCategory(category); mine.setCreatedBy("author"); mine.setExposed(true);
+        Article other = new Article(); other.setCategory(category); other.setCreatedBy("other"); other.setExposed(true);
         assertEquals(ArticleReadPolicy.Scope.OWN, service.scope("category-a"));
         assertTrue(service.canRead(mine));
         assertFalse(service.canRead(other));
@@ -65,5 +65,14 @@ class ArticleReadAccessServiceTest {
         when(sites.isMemberOfSite("site-a")).thenReturn(true);
         when(authorities.findByCategoryId("category-a")).thenReturn(List.of(new CategoryAuthority(category, RoleName.ROLE_ANONYMOUS, CategoryAuthorityName.ARTICLE_READ)));
         assertEquals(ArticleReadPolicy.Scope.ALL, service.scope("category-a"));
+    }
+
+    @Test
+    void 비노출_게시글은_공개_카테고리여도_타인에게_노출되지_않는다() {
+        when(authorities.findByCategoryId("category-a")).thenReturn(List.of(new CategoryAuthority(category, RoleName.ROLE_ANONYMOUS, CategoryAuthorityName.ARTICLE_READ)));
+        Article other = new Article(); other.setCategory(category); other.setCreatedBy("other"); other.setExposed(false);
+        assertFalse(service.canRead(other));
+        when(sites.isOperatorOfSite("site-a")).thenReturn(true);
+        assertTrue(service.canRead(other));
     }
 }

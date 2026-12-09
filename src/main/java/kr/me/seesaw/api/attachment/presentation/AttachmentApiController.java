@@ -7,6 +7,8 @@ import kr.me.seesaw.core.support.file.FileManager;
 import kr.me.seesaw.api.attachment.dto.AttachmentResponse;
 import kr.me.seesaw.api.attachment.AttachmentQueryService;
 import kr.me.seesaw.api.attachment.AttachmentService;
+import kr.me.seesaw.api.article.application.ContentReadGuard;
+import kr.me.seesaw.framework.security.ResolveOptionalJwt;
 import kr.me.seesaw.core.support.pattern.PatternMatcher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.InputStreamResource;
@@ -45,18 +47,23 @@ public class AttachmentApiController {
     private final AttachmentQueryService attachmentQueryService;
 
     private final FileManager fileManager;
+    private final ContentReadGuard contentReadGuard;
 
+    @ResolveOptionalJwt
     @GetMapping
     public ResponseEntity<Map<String, List<AttachmentResponse>>> getAttachments(@RequestParam("referenceId") @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String referenceId) {
+        contentReadGuard.requireReference(referenceId);
         List<AttachmentResponse> attachments = attachmentQueryService.getAttachments(referenceId);
         return ResponseEntity.ok(Map.of("attachments", attachments));
     }
 
+    @ResolveOptionalJwt
     @GetMapping("/{id}")
     public ResponseEntity<Resource> getAttachment(
             @PathVariable("id") @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id,
             @RequestHeader(value = HttpHeaders.RANGE, required = false) String rangeHeader
     ) throws IOException {
+        contentReadGuard.requireAttachment(id);
         AttachmentResponse attachment = attachmentService.getAttachmentById(id);
         String absolutePath = attachmentService.getAbsolutePath(attachment.getPathName(), attachment.getName());
         HttpHeaders headers = buildAttachmentHeaders(attachment);
@@ -133,11 +140,13 @@ public class AttachmentApiController {
         return ResponseEntity.status(HttpStatus.OK).headers(headers).body(resource);
     }
 
+    @ResolveOptionalJwt
     @GetMapping("/{id}/download")
     public void downloadAttachment(
             @PathVariable("id") @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id,
             HttpServletResponse response
     ) throws IOException {
+        contentReadGuard.requireAttachment(id);
         AttachmentResponse attachment = attachmentService.getAttachmentById(id);
         String fileName = attachment.getOriginalName();
         ByteArrayInputStream inputStream = fileManager.read(attachmentService.getAbsolutePath(attachment.getPathName(), attachment.getName()));
@@ -152,11 +161,13 @@ public class AttachmentApiController {
         FileCopyUtils.copy(inputStream, outputStream);
     }
 
+    @ResolveOptionalJwt
     @GetMapping("/download-zip")
     public void downloadAttachments(
             @RequestParam @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String articleId,
             HttpServletResponse response
     ) throws IOException {
+        contentReadGuard.requireArticle(articleId);
         List<AttachmentResponse> attachments = attachmentQueryService.getArticleAttachments(articleId);
         if (attachments.isEmpty()) {
             throw new NoSuchElementException();
@@ -188,6 +199,7 @@ public class AttachmentApiController {
     @PreAuthorize("@siteAuthorizationService.hasManagerRoleForAttachment(#id) or @defaultAttachmentPermissionService.isOwner(#id)")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteAttachment(@PathVariable("id") @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id) {
+        contentReadGuard.requireAttachment(id);
         attachmentService.deleteAttachment(id);
         return ResponseEntity.noContent().build();
     }

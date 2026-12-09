@@ -20,7 +20,7 @@ class JwtAuthenticationFilterTest {
     private final JwtTokenProvider tokens = new JwtTokenProvider("12345678901234567890123456789012");
     private final SystemAdministratorService administrators = mock(SystemAdministratorService.class);
     private final JwtAuthenticationFilter filter = new JwtAuthenticationFilter(tokens,
-            mock(RequestMappingHandlerMapping.class), new ObjectMapper(), administrators, mock(kr.me.seesaw.api.sign.application.BackofficePasswordService.class));
+            mock(RequestMappingHandlerMapping.class), new ObjectMapper(), administrators, mock(kr.me.seesaw.api.sign.application.BackofficePasswordService.class), new kr.me.seesaw.framework.context.properties.SeesawApiProperties());
 
     @AfterEach
     void clearContext() {

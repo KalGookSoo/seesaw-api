@@ -45,6 +45,10 @@ public class ArticleReadAccessService {
         boolean owner = authentication != null && authentication.isAuthenticated()
                 && !(authentication instanceof AnonymousAuthenticationToken)
                 && Objects.equals(article.getCreatedBy(), authentication.getName());
+        if (!article.isExposed()) {
+            String siteId = article.getCategory().getSite().getId();
+            return sites.isOperatorOfSite(siteId) || (owner && sites.isMemberOfSite(siteId));
+        }
         return ArticleReadPolicy.canRead(scope(article.getCategory().getId()), owner);
     }
 

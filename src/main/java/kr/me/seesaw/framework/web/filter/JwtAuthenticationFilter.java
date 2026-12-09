@@ -8,6 +8,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import kr.me.seesaw.framework.security.JwtTokenProvider;
+import kr.me.seesaw.framework.security.ResolveOptionalJwt;
+import kr.me.seesaw.framework.context.properties.SeesawApiProperties;
 import kr.me.seesaw.api.security.application.SystemAdministratorService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -56,6 +58,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final SystemAdministratorService systemAdministratorService;
 
     private final BackofficePasswordService backofficePasswordService;
+    private final SeesawApiProperties seesawApiProperties;
 
     @Override
     protected void doFilterInternal(
@@ -86,6 +89,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             } catch (AuthenticationException e) {
                 logger.warn("JWT 인증 실패: {}", e.getMessage());
                 SecurityContextHolder.clearContext();
+                if (isOptionalJwt(request)) { // 공개 조회는 무효 토큰이어도 익명으로 계속 처리한다
+                    filterChain.doFilter(request, response);
+                    return;
+                }
                 if (!response.isCommitted()) {
                     response.setCharacterEncoding(StandardCharsets.UTF_8.name());
                     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
@@ -117,6 +124,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         return null;
     }
 
+    private boolean isOptionalJwt(HttpServletRequest request) {
+        try {
+            HandlerExecutionChain handlerExecutionChain = requestMappingHandlerMapping.getHandler(request);
+            return handlerExecutionChain != null
+                    && handlerExecutionChain.getHandler() instanceof HandlerMethod handlerMethod
+                    && handlerMethod.getMethod().isAnnotationPresent(ResolveOptionalJwt.class);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     @Override
     protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
         if (request.getServletPath().startsWith("/actuator/")) {
@@ -132,6 +150,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Method method = handlerMethod.getMethod();
                 boolean hasPreAuthorize = method.isAnnotationPresent(PreAuthorize.class);
                 boolean hasSecured = method.isAnnotationPresent(Secured.class);
+                if (seesawApiProperties.isContentAccessPolicyEnabled() && method.isAnnotationPresent(ResolveOptionalJwt.class)) return false;
                 return !(hasPreAuthorize || hasSecured);
             }
         } catch (Exception e) {

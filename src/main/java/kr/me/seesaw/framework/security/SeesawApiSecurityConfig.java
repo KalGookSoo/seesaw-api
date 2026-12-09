@@ -79,7 +79,7 @@ public class SeesawApiSecurityConfig {
 
     @Bean
     public JwtAuthenticationFilter jwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, RequestMappingHandlerMapping requestMappingHandlerMapping, ObjectMapper objectMapper, SystemAdministratorService systemAdministratorService, BackofficePasswordService backofficePasswordService) {
-        return new JwtAuthenticationFilter(jwtTokenProvider, requestMappingHandlerMapping, objectMapper, systemAdministratorService, backofficePasswordService);
+        return new JwtAuthenticationFilter(jwtTokenProvider, requestMappingHandlerMapping, objectMapper, systemAdministratorService, backofficePasswordService, seesawApiProperties);
     }
 
     @Bean

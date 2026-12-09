@@ -19,4 +19,6 @@ public class SeesawApiProperties {
 
     private List<String> backofficeAllowedOrigins = List.of();
 
+    private boolean contentAccessPolicyEnabled = false;
+
 }
