@@ -58,6 +58,14 @@ public class SiteAuthorizationService {
         return hasRoleForSite(siteId, List.of(RoleName.ROLE_MANAGER));
     }
 
+    public boolean isMemberOfSite(String siteId) {
+        return hasRoleForSite(siteId, List.of(RoleName.ROLE_USER));
+    }
+
+    public boolean isOperatorOfSite(String siteId) {
+        return hasRoleForSite(siteId, List.of(RoleName.ROLE_MANAGER, RoleName.ROLE_STAFF));
+    }
+
     public boolean hasManagerRoleForCategory(String categoryId) {
         return categoryRepository.findById(categoryId)
                 .map(Category::getSiteId)
