@@ -135,7 +135,7 @@ public class SeesawApiSecurityConfig {
                 .requestMatchers(new AntPathRequestMatcher("/actuator/health")).permitAll()
                 .requestMatchers(new AntPathRequestMatcher("/actuator/**")).access(org.springframework.security.authorization.AuthorizationManagers.allOf(
                         org.springframework.security.authorization.AuthorityAuthorizationManager.hasRole("ADMIN"),
-                        org.springframework.security.authorization.AuthorityAuthorizationManager.hasAuthority("TOKEN_PURPOSE_BACKOFFICE")))
+                        org.springframework.security.authorization.AuthorityAuthorizationManager.hasAuthority(JwtTokenProvider.BACKOFFICE_PURPOSE_AUTHORITY)))
                 .anyRequest()
                 .permitAll();
     }

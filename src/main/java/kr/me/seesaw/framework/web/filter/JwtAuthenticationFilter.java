@@ -78,12 +78,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 boolean admin = authentication.getAuthorities().stream()
                         .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
                 boolean backoffice = authentication.getAuthorities().stream()
-                        .anyMatch(authority -> "TOKEN_PURPOSE_BACKOFFICE".equals(authority.getAuthority()));
+                        .anyMatch(authority -> JwtTokenProvider.BACKOFFICE_PURPOSE_AUTHORITY.equals(authority.getAuthority()));
                 if (backoffice) {
                     long version = jwtTokenProvider.getBackofficeVersion(token);
                     backofficePasswordService.validateVersion(authentication.getName(), version);
                     request.setAttribute(BACKOFFICE_VERSION_ATTRIBUTE, version);
-                } else if (authentication.getAuthorities().stream().anyMatch(authority -> "TOKEN_PURPOSE_WEB".equals(authority.getAuthority()))) {
+                } else if (authentication.getAuthorities().stream().anyMatch(authority -> JwtTokenProvider.WEB_PURPOSE_AUTHORITY.equals(authority.getAuthority()))) {
                     webTokenMembershipService.validate(authentication.getName(), (String) authentication.getDetails());
                 }
                 if (admin && (!backoffice || !systemAdministratorService.isSystemAdministrator(authentication.getName()))) {

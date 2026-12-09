@@ -27,6 +27,15 @@ public class JwtTokenProvider {
 
     public enum Purpose { WEB, BACKOFFICE }
 
+    /** 토큰 용도를 나타내는 권한명 접두사. */
+    public static final String PURPOSE_AUTHORITY_PREFIX = "TOKEN_PURPOSE_";
+
+    /** 웹 토큰에 부여되는 권한명. */
+    public static final String WEB_PURPOSE_AUTHORITY = PURPOSE_AUTHORITY_PREFIX + "WEB";
+
+    /** 백오피스 토큰에 부여되는 권한명. */
+    public static final String BACKOFFICE_PURPOSE_AUTHORITY = PURPOSE_AUTHORITY_PREFIX + "BACKOFFICE";
+
     public record RefreshContext(String username, Purpose purpose, String siteId, Long backofficeTokenVersion) {}
 
     // 액세스 토큰 만료 시간: 1시간
@@ -179,7 +188,7 @@ public class JwtTokenProvider {
                     .map(authority -> new SimpleGrantedAuthority(authority.toString()))
                     .collect(Collectors.toList());
 
-            authorities.add(new SimpleGrantedAuthority("TOKEN_PURPOSE_" + purpose.name()));
+            authorities.add(new SimpleGrantedAuthority(PURPOSE_AUTHORITY_PREFIX + purpose.name()));
 
             // 인증된 사용자 정보를 담은 Authentication 객체 생성
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(username, null, authorities);

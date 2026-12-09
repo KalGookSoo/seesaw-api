@@ -1,5 +1,6 @@
 package kr.me.seesaw.api.security;
 
+import kr.me.seesaw.framework.security.JwtTokenProvider;
 import kr.me.seesaw.core.domain.article.Article;
 import kr.me.seesaw.core.domain.article.ArticleRepository;
 import kr.me.seesaw.core.domain.category.Category;
@@ -51,7 +52,7 @@ public class SiteAuthorizationService {
 
     public boolean isSystemAdministrator() {
         Authentication auth = principalProvider.getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || auth.getAuthorities().stream().noneMatch(a -> "TOKEN_PURPOSE_BACKOFFICE".equals(a.getAuthority())) || auth.getAuthorities().stream().noneMatch(a -> RoleName.ROLE_ADMIN.name().equals(a.getAuthority()))) return false;
+        if (auth == null || !auth.isAuthenticated() || auth.getAuthorities().stream().noneMatch(a -> JwtTokenProvider.BACKOFFICE_PURPOSE_AUTHORITY.equals(a.getAuthority())) || auth.getAuthorities().stream().noneMatch(a -> RoleName.ROLE_ADMIN.name().equals(a.getAuthority()))) return false;
         return userRepository.findByUsername(auth.getName()).map(user -> systemAdministratorRepository.existsByUserId(user.getId())).orElse(false);
     }
 
@@ -150,7 +151,7 @@ public class SiteAuthorizationService {
             return false;
         }
         boolean webToken = authentication.getAuthorities().stream()
-                .anyMatch(authority -> "TOKEN_PURPOSE_WEB".equals(authority.getAuthority()));
+                .anyMatch(authority -> JwtTokenProvider.WEB_PURPOSE_AUTHORITY.equals(authority.getAuthority()));
         return !webToken || siteId.map(id -> id.equals(authentication.getDetails())).orElse(false);
     }
 
@@ -165,7 +166,7 @@ public class SiteAuthorizationService {
         }
 
         boolean webToken = authentication.getAuthorities().stream()
-                .anyMatch(authority -> "TOKEN_PURPOSE_WEB".equals(authority.getAuthority()));
+                .anyMatch(authority -> JwtTokenProvider.WEB_PURPOSE_AUTHORITY.equals(authority.getAuthority()));
         if (webToken && !siteId.equals(authentication.getDetails())) {
             return false;
         }
