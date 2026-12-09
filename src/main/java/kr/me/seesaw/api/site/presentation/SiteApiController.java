@@ -58,14 +58,14 @@ public class SiteApiController {
         return ResponseEntity.ok(site);
     }
 
-    @PreAuthorize("@siteAuthorizationService.hasManagerRoleForSite(#id)")
+    @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and @siteAuthorizationService.hasManagerRoleForSite(#id)")
     @PostMapping("/{id}")
     public ResponseEntity<SiteResponse> updateSite(@PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id, @Valid CreateSiteRequest command) throws IOException {
         SiteResponse site = siteService.updateSite(id, command);
         return ResponseEntity.ok(site);
     }
 
-    @PreAuthorize("@siteAuthorizationService.hasManagerRoleForSite(#id)")
+    @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and @siteAuthorizationService.hasManagerRoleForSite(#id)")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteSite(@PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id) {
         siteService.deleteSite(id);

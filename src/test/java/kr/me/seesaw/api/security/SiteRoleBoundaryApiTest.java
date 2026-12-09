@@ -140,6 +140,20 @@ class SiteRoleBoundaryApiTest {
         assertThat(allowedWith(authorizations.get("STAFF"), get("/api/backoffice/sites/{siteId}/categories", a.getId()))).as("STAFF 카테고리 관리").isFalse();
     }
 
+    @Test
+    void 기존_사이트와_카테고리_관리_API는_웹_토큰을_거부하고_백오피스_토큰만_허용한다() throws Exception {
+        Site a = sites.get("A");
+        Category category = category(a, "관리 대상");
+        em.flush(); em.clear();
+        String managerWeb = authorizations.get("MANAGER_WEB"), manager = authorizations.get("MANAGER");
+
+        assertThat(allowedWith(managerWeb, multipart("/api/sites/{id}", a.getId()).param("name", a.getName()).param("domainName", a.getDomainName()).param("searchEngineExposed", "false").param("imageExposed", "false"))).as("웹 토큰 사이트 수정").isFalse();
+        assertThat(allowedWith(managerWeb, delete("/api/sites/{id}", a.getId()))).as("웹 토큰 사이트 삭제").isFalse();
+        assertThat(allowedWith(managerWeb, delete("/api/categories/{id}", category.getId()))).as("웹 토큰 카테고리 삭제").isFalse();
+        assertThat(allowedWith(managerWeb, put("/api/categories/{id}/move", category.getId()))).as("웹 토큰 카테고리 이동").isFalse();
+        assertThat(allowedWith(manager, delete("/api/categories/{id}", category.getId()))).as("백오피스 토큰 카테고리 삭제").isTrue();
+    }
+
     private Category category(Site site, String name) {
         Category category = new Category(); category.setSite(em.find(Site.class, site.getId())); category.setName(name); category.setType(CategoryType.BOARD); category.setSequence(0); category.setExposed(true); em.persist(category);
         return category;
