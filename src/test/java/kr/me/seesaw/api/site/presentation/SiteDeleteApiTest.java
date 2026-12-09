@@ -74,7 +74,7 @@ class SiteDeleteApiTest {
         Category category = new Category(); category.setSite(em.find(Site.class, site.getId())); category.setName("공지"); category.setType(CategoryType.BOARD); category.setSequence(0); category.setExposed(true); em.persist(category);
         em.flush(); em.clear();
 
-        mvc.perform(delete("/api/sites/{id}", site.getId()).header("Origin", ORIGIN).header("Accept-Language", "ko").header("Authorization", ownerToken))
+        mvc.perform(delete("/api/backoffice/sites/{id}", site.getId()).header("Origin", ORIGIN).header("Accept-Language", "ko").header("Authorization", ownerToken))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("카테고리가 남아 있어 사이트를 삭제할 수 없습니다. 카테고리를 먼저 삭제해 주세요"));
 
@@ -85,12 +85,30 @@ class SiteDeleteApiTest {
 
     @Test
     void 콘텐츠가_정리된_사이트를_삭제하면_역할_매핑도_함께_제거된다() throws Exception {
-        mvc.perform(delete("/api/sites/{id}", site.getId()).header("Origin", ORIGIN).header("Authorization", ownerToken))
+        mvc.perform(delete("/api/backoffice/sites/{id}", site.getId()).header("Origin", ORIGIN).header("Authorization", ownerToken))
                 .andExpect(status().isNoContent());
 
         em.flush(); em.clear();
         assertThat(em.find(Site.class, site.getId())).isNull();
         assertThat(mappingCount()).isZero();
+    }
+
+    @Test
+    void 스태프와_웹_토큰은_사이트를_삭제할_수_없다() throws Exception {
+        User staff = new User(); staff.setUsername("site-staff"); em.persist(staff);
+        em.persist(new BackofficeTokenState(staff.getId()));
+        Role staffRole = em.createQuery("select r from Role r where r.name = 'ROLE_STAFF'", Role.class).getResultList().stream().findFirst()
+                .orElseGet(() -> { Role role = new Role(); role.setName("ROLE_STAFF"); role.setAlias("스태프"); em.persist(role); return role; });
+        RoleMapping mapping = new RoleMapping(); mapping.setUser(staff); mapping.setSite(em.find(Site.class, site.getId())); mapping.setRole(staffRole); em.persist(mapping);
+        em.flush(); em.clear();
+        String staffToken = "Bearer " + tokens.generateTokenInfo(staff.getUsername(), staff.getId(), List.of("ROLE_STAFF")).accessToken();
+        String ownerWebToken = "Bearer " + tokens.generateTokenInfo(owner.getUsername(), owner.getId(), List.of("ROLE_MANAGER"), JwtTokenProvider.Purpose.WEB, site.getId()).accessToken();
+
+        mvc.perform(delete("/api/backoffice/sites/{id}", site.getId()).header("Origin", ORIGIN).header("Authorization", staffToken)).andExpect(status().is4xxClientError());
+        mvc.perform(delete("/api/backoffice/sites/{id}", site.getId()).header("Origin", ORIGIN).header("Authorization", ownerWebToken)).andExpect(status().is4xxClientError());
+
+        em.flush(); em.clear();
+        assertThat(em.find(Site.class, site.getId())).isNotNull();
     }
 
     private long mappingCount() {
