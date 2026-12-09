@@ -41,15 +41,22 @@ public class ArticleReadAccessService {
     }
 
     public boolean canRead(Article article) {
-        Authentication authentication = principalProvider.getAuthentication();
-        boolean owner = authentication != null && authentication.isAuthenticated()
-                && !(authentication instanceof AnonymousAuthenticationToken)
-                && Objects.equals(article.getCreatedBy(), authentication.getName());
+        String username = currentUsername();
+        boolean owner = username != null && Objects.equals(article.getCreatedBy(), username);
         if (!article.isExposed()) {
             String siteId = article.getCategory().getSite().getId();
             return sites.isOperatorOfSite(siteId) || (owner && sites.isMemberOfSite(siteId));
         }
         return ArticleReadPolicy.canRead(scope(article.getCategory().getId()), owner);
+    }
+
+    /** 인증된 사용자명을 반환하고 비로그인이면 null을 반환한다. */
+    public String currentUsername() {
+        Authentication authentication = principalProvider.getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated() || authentication instanceof AnonymousAuthenticationToken) {
+            return null;
+        }
+        return authentication.getName();
     }
 
     private boolean hasRead(List<CategoryAuthority> rows, RoleName role) {

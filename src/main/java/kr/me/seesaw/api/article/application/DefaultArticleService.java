@@ -11,6 +11,7 @@ import kr.me.seesaw.api.view.dto.ViewResponse;
 import kr.me.seesaw.core.domain.BaseEntity;
 import kr.me.seesaw.core.domain.article.Article;
 import kr.me.seesaw.core.domain.article.ArticleQueryRepository;
+import kr.me.seesaw.core.domain.article.ArticleReadPolicy;
 import kr.me.seesaw.core.domain.article.ArticleRepository;
 import kr.me.seesaw.core.domain.attachment.Attachment;
 import kr.me.seesaw.core.domain.attachment.AttachmentRepository;
@@ -45,6 +46,7 @@ import java.io.File;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.function.Predicate;
 
 @Transactional
 @Service
@@ -73,6 +75,8 @@ public class DefaultArticleService implements ArticleService, ArticleQueryServic
 
     private final IpAddressExtractor ipAddressExtractor;
 
+    private final ArticleReadAccessService articleReadAccessService;
+
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
@@ -81,15 +85,25 @@ public class DefaultArticleService implements ArticleService, ArticleQueryServic
         logger.debug("게시글 목록 조회: pageable={}, search={}", pageable, search);
         String sort = pageable.getSort().isSorted() ? pageable.getSort().toString().replace(":", "") : Sort.Direction.DESC.name();
 
-        List<Article> articles = articleQueryRepository.search(
-                (int) pageable.getOffset(),
-                pageable.getPageSize(),
-                sort,
-                search.getCategoryId(),
-                search.getKeyField(),
-                search.getKeyWord()
-        );
-        long count = articleQueryRepository.count(search.getCategoryId(), search.getKeyField(), search.getKeyWord());
+        List<Article> articles;
+        long count;
+        if (seesawApiProperties.isContentAccessPolicyEnabled()) {
+            ArticleReadPolicy.Scope scope = articleReadAccessService.scope(search.getCategoryId());
+            String username = articleReadAccessService.currentUsername();
+            articles = articleQueryRepository.searchVisible((int) pageable.getOffset(), pageable.getPageSize(), sort,
+                    search.getCategoryId(), search.getKeyField(), search.getKeyWord(), scope, username);
+            count = articleQueryRepository.countVisible(search.getCategoryId(), search.getKeyField(), search.getKeyWord(), scope, username);
+        } else {
+            articles = articleQueryRepository.search(
+                    (int) pageable.getOffset(),
+                    pageable.getPageSize(),
+                    sort,
+                    search.getCategoryId(),
+                    search.getKeyField(),
+                    search.getKeyWord()
+            );
+            count = articleQueryRepository.count(search.getCategoryId(), search.getKeyField(), search.getKeyWord());
+        }
 
         Page<Article> entityPage = new PageImpl<>(articles, pageable, count);
         Page<ArticleResponse> page = entityPage.map(ArticleResponse::new);
@@ -108,6 +122,11 @@ public class DefaultArticleService implements ArticleService, ArticleQueryServic
     public Page<ArticleResponse> findAllByCategoryId(String categoryId, Pageable pageable) {
         logger.debug("카테고리별 게시글 조회: categoryId={}, pageable={}", categoryId, pageable);
         Page<Article> entityPage = articleRepository.findAllByCategoryId(categoryId, pageable);
+        if (seesawApiProperties.isContentAccessPolicyEnabled()) {
+            // 정적 콘텐츠 조회는 unpaged로 호출되므로 조회 결과를 읽기 범위로 거른다.
+            List<Article> readable = entityPage.getContent().stream().filter(readableIn(categoryId)).toList();
+            entityPage = new PageImpl<>(readable, pageable, readable.size());
+        }
         Page<ArticleResponse> page = entityPage.map(ArticleResponse::new);
 
         // 페이지 요청이 아닐 경우 조인하지 않는다.
@@ -417,10 +436,28 @@ public class DefaultArticleService implements ArticleService, ArticleQueryServic
         logger.debug("고정 게시글 조회: categoryId={}, fixed={}, sort={}", categoryId, fixed, sort);
         List<ArticleResponse> articles = articleRepository.findAllByCategoryIdAndFixed(categoryId, fixed, sort)
                 .stream()
+                .filter(readableIn(categoryId))
                 .map(ArticleResponse::new)
                 .toList();
         joinArticleAggregations(articles);
         return articles;
+    }
+
+    private Predicate<Article> readableIn(String categoryId) {
+        if (!seesawApiProperties.isContentAccessPolicyEnabled()) {
+            return article -> true;
+        }
+        ArticleReadPolicy.Scope scope = articleReadAccessService.scope(categoryId);
+        String username = articleReadAccessService.currentUsername();
+        return article -> ArticleReadPolicy.canRead(scope, username != null && username.equals(article.getCreatedBy()));
+    }
+
+    private Optional<Article> findFirstNext(SearchArticlesRequest search, LocalDateTime createdDate, String sortOrder) {
+        if (seesawApiProperties.isContentAccessPolicyEnabled()) {
+            return articleQueryRepository.findFirstNextVisible(search.getCategoryId(), search.getKeyField(), search.getKeyWord(), createdDate, sortOrder,
+                    articleReadAccessService.scope(search.getCategoryId()), articleReadAccessService.currentUsername());
+        }
+        return articleQueryRepository.findFirstNext(search.getCategoryId(), search.getKeyField(), search.getKeyWord(), createdDate, sortOrder);
     }
 
     private void joinArticleAggregations(List<ArticleResponse> articles) {
@@ -458,26 +495,14 @@ public class DefaultArticleService implements ArticleService, ArticleQueryServic
     @Override
     public ArticleResponse getPreviousArticle(SearchArticlesRequest search, LocalDateTime createdDate) {
         logger.debug("이전 게시글 조회: createdDate={}, search={}", createdDate, search);
-        return articleQueryRepository.findFirstNext(
-                search.getCategoryId(),
-                search.getKeyField(),
-                search.getKeyWord(),
-                createdDate,
-                Sort.Direction.DESC.name()
-        ).map(ArticleResponse::new).orElse(null);
+        return findFirstNext(search, createdDate, Sort.Direction.DESC.name()).map(ArticleResponse::new).orElse(null);
     }
 
     @Nullable
     @Override
     public ArticleResponse getNextArticle(SearchArticlesRequest search, LocalDateTime createdDate) {
         logger.debug("다음 게시글 조회: createdDate={}, search={}", createdDate, search);
-        return articleQueryRepository.findFirstNext(
-                search.getCategoryId(),
-                search.getKeyField(),
-                search.getKeyWord(),
-                createdDate,
-                Sort.Direction.DESC.name()
-        ).map(ArticleResponse::new).orElse(null);
+        return findFirstNext(search, createdDate, Sort.Direction.DESC.name()).map(ArticleResponse::new).orElse(null);
     }
 
     @Override

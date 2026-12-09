@@ -2,6 +2,7 @@ package kr.me.seesaw.api.article.presentation;
 
 import kr.me.seesaw.api.article.ArticleContext;
 import kr.me.seesaw.api.article.ArticleService;
+import kr.me.seesaw.api.article.application.ContentReadGuard;
 import kr.me.seesaw.api.article.dto.ArticleDetailResponse;
 import kr.me.seesaw.api.article.dto.ArticleResponse;
 import kr.me.seesaw.api.article.dto.SearchArticleDetailRequest;
@@ -47,6 +48,9 @@ class ArticleApiControllerTest {
     @Mock
     private CategoryService categoryService;
 
+    @Mock
+    private ContentReadGuard contentReadGuard;
+
     private ArticleApiController articleApiController;
 
     @BeforeEach
@@ -55,7 +59,8 @@ class ArticleApiControllerTest {
                 messageSource,
                 articleContext,
                 articleService,
-                categoryService
+                categoryService,
+                contentReadGuard
         );
     }
 

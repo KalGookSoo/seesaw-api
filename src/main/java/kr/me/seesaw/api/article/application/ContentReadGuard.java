@@ -34,6 +34,10 @@ public class ContentReadGuard {
         this.enabled = enabled;
     }
 
+    public boolean isEnabled() {
+        return enabled;
+    }
+
     public void requireArticle(String articleId) {
         if (!enabled) return;
         Article article = articles.findById(articleId).orElseThrow(NoSuchElementException::new);

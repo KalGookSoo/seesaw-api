@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import kr.me.seesaw.api.article.ArticleContext;
 import kr.me.seesaw.api.article.ArticleService;
+import kr.me.seesaw.api.article.application.ContentReadGuard;
+import kr.me.seesaw.framework.security.ResolveOptionalJwt;
 import kr.me.seesaw.api.article.dto.*;
 import kr.me.seesaw.api.category.CategoryNotExposedException;
 import kr.me.seesaw.api.category.CategoryService;
@@ -40,6 +42,9 @@ public class ArticleApiController {
 
     private final CategoryService categoryService;
 
+    private final ContentReadGuard contentReadGuard;
+
+    @ResolveOptionalJwt
     @GetMapping
     public ResponseEntity<PagedModel<ArticleResponse>> getArticles(
             @PageableDefault(size = 8, sort = "article.createdDate", direction = Sort.Direction.DESC) Pageable pageable,
@@ -49,6 +54,7 @@ public class ArticleApiController {
         return ResponseEntity.ok(new PagedModel<>(page));
     }
 
+    @ResolveOptionalJwt
     @GetMapping("/static-content")
     public ResponseEntity<List<ArticleResponse>> getStaticContentArticles(
             @RequestParam @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String categoryId
@@ -59,6 +65,7 @@ public class ArticleApiController {
         return ResponseEntity.ok(page.getContent());
     }
 
+    @ResolveOptionalJwt
     @GetMapping("/fixed")
     public ResponseEntity<List<ArticleResponse>> getFixedArticles(
             @RequestParam @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String categoryId
@@ -68,6 +75,7 @@ public class ArticleApiController {
         return ResponseEntity.ok(fixedArticles);
     }
 
+    @ResolveOptionalJwt
     @GetMapping("/{id}")
     public ResponseEntity<ArticleDetailResponse> getArticle(
             @PathVariable("id") @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id,
@@ -75,7 +83,9 @@ public class ArticleApiController {
     ) {
         ArticleResponse articleSummary = articleContext.find(id);
         CategoryResponse articleCategory = categoryService.getCategoryById(articleSummary.getCategoryId());
-        if (!articleCategory.isExposed()) {
+        if (contentReadGuard.isEnabled()) {
+            contentReadGuard.requireArticle(id);
+        } else if (!articleCategory.isExposed()) {
             throw new CategoryNotExposedException(articleCategory.getId());
         }
 
@@ -92,6 +102,7 @@ public class ArticleApiController {
                 .article(article)
                 .previousArticleId(previousArticleId)
                 .nextArticleId(nextArticleId)
+                .categoryExposed(articleCategory.isExposed())
                 .build();
         return ResponseEntity.ok(response);
     }
@@ -99,6 +110,9 @@ public class ArticleApiController {
     private String getExposedArticleId(ArticleResponse article) {
         if (article == null) {
             return null;
+        }
+        if (contentReadGuard.isEnabled()) {
+            return article.getId();
         }
         CategoryResponse category = categoryService.getCategoryById(article.getCategoryId());
         return category.isExposed() ? article.getId() : null;

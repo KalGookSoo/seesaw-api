@@ -14,7 +14,9 @@ public record ArticleDetailResponse(
         String previousArticleId,
         @Nullable
         @Schema(description = "다음 게시글 식별자", example = "8f14e45f-ea9d-4b1c-a3a4-12c4b2a9c001")
-        String nextArticleId
+        String nextArticleId,
+        @Schema(description = "카테고리 이용 가능 여부. false면 관리자가 불용 처리한 카테고리의 글이다.", example = "true")
+        boolean categoryExposed
 ) {
 
 }
