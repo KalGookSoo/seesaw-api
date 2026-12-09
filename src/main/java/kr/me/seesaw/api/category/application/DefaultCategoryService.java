@@ -4,6 +4,7 @@ import kr.me.seesaw.api.category.CategoryService;
 import kr.me.seesaw.api.category.dto.CreateCategoryRequest;
 import kr.me.seesaw.api.category.dto.MoveCategoryRequest;
 import kr.me.seesaw.api.category.dto.UpdateCategoryRequest;
+import kr.me.seesaw.api.category.dto.UpdateBackofficeCategoryRequest;
 import kr.me.seesaw.core.support.hierarchy.HierarchicalFactory;
 import kr.me.seesaw.core.domain.category.Category;
 import kr.me.seesaw.core.domain.site.Site;
@@ -92,6 +93,22 @@ public class DefaultCategoryService implements CategoryService {
         Category updatedCategory = categoryRepository.save(category);
         categoryRepository.flush();
         return new CategoryResponse(updatedCategory);
+    }
+
+    @Override
+    public CategoryResponse updateBackofficeCategory(String siteId, String categoryId, UpdateBackofficeCategoryRequest command) {
+        Category category = categoryRepository.findById(categoryId)
+                .filter(found -> siteId.equals(found.getSite().getId()))
+                .orElseThrow(() -> new NoSuchElementException("해당 사이트의 카테고리를 찾을 수 없습니다."));
+        category.setName(command.name());
+        category.setDescription(command.description());
+        category.setType(command.type());
+        category.setSiteExposed(command.siteExposed());
+        category.setSiteExposedOrder(command.siteExposedOrder());
+        category.setExposed(command.exposed());
+        category.setSequence(command.sequence());
+        categoryRepository.flush();
+        return new CategoryResponse(category);
     }
 
     @Override

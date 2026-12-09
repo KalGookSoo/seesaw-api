@@ -98,6 +98,39 @@ class SiteMemberApiTest {
         mvc.perform(get("/api/backoffice/sites/{siteId}/categories", site1).header("Origin", ORIGIN)).andExpect(status().is4xxClientError());
     }
 
+    @Test void 카테고리_수정은_실제_사이트_관리자만_허용하고_부모와_사이트를_유지한다() throws Exception {
+        Site one = em.find(Site.class, site1);
+        Site two = em.find(Site.class, site2);
+        Category parent = new Category(); parent.setName("그룹"); parent.setType(CategoryType.NONE); parent.setSite(one); parent.setSequence(0); em.persist(parent);
+        Category child = new Category(); child.setName("기존"); child.setType(CategoryType.BOARD); child.setSite(one); child.setParent(parent); child.setSequence(0); em.persist(child);
+        Category other = new Category(); other.setName("다른 사이트"); other.setType(CategoryType.BOARD); other.setSite(two); other.setSequence(0); em.persist(other);
+        em.flush();
+        String childId = child.getId(), parentId = parent.getId(), otherId = other.getId();
+        em.clear();
+        String json = "{\"name\":\"수정됨\",\"description\":\"설명\",\"type\":\"BOARD\",\"siteExposed\":true,\"siteExposedOrder\":2,\"exposed\":false,\"sequence\":3,\"siteId\":\"" + site2 + "\",\"parentId\":null}";
+        for (String token : List.of(staffToken, userToken, webToken)) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/backoffice/sites/{site}/categories/{id}", site1, childId)
+                    .header("Origin", ORIGIN).header("Authorization", token).contentType("application/json").content(json)).andExpect(status().is4xxClientError());
+        }
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/backoffice/sites/{site}/categories/{id}", site1, otherId)
+                .header("Origin", ORIGIN).header("Authorization", managerToken).contentType("application/json").content(json)).andExpect(status().is4xxClientError());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/backoffice/sites/{site}/categories/{id}", site2, childId)
+                .header("Origin", ORIGIN).header("Authorization", managerToken).contentType("application/json").content(json)).andExpect(status().is4xxClientError());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/backoffice/sites/{site}/categories/{id}", site1, childId)
+                .header("Origin", ORIGIN).cookie(new jakarta.servlet.http.Cookie("SEESAW_BACKOFFICE_ACCESS_TOKEN", managerToken.substring(7))).contentType("application/json").content(json))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.category.name").value("수정됨"))
+                .andExpect(jsonPath("$.category.siteId").value(site1)).andExpect(jsonPath("$.category.parentId").value(parentId));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/backoffice/sites/{site}/categories/{id}", site1, childId)
+                .header("Origin", ORIGIN).header("Authorization", adminToken).contentType("application/json").content(json.replace("수정됨", "최고관리자 수정")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.category.name").value("최고관리자 수정"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/backoffice/sites/{site}/categories/{id}", site1, childId)
+                .header("Origin", ORIGIN).header("Authorization", managerToken).contentType("application/json").content(json.replace("수정됨", "   "))).andExpect(status().is4xxClientError());
+        em.flush(); em.clear();
+        Category saved = em.find(Category.class, childId);
+        org.assertj.core.api.Assertions.assertThat(saved.getSite().getId()).isEqualTo(site1);
+        org.assertj.core.api.Assertions.assertThat(saved.getParent().getId()).isEqualTo(parentId);
+    }
+
     @Test void 전역_사이트_상세는_백오피스_최고관리자에게만_허용한다() throws Exception {
         var profile = new kr.me.seesaw.core.domain.attachment.Attachment();
         profile.setReferenceId(site1); profile.setPathName("/images"); profile.setName("profile.png"); profile.setOriginalName("profile.png"); profile.setMimeType("image/png"); em.persist(profile);
