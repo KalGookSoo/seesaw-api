@@ -1,0 +1,175 @@
+package kr.me.seesaw.api.security;
+
+import jakarta.persistence.EntityManager;
+import kr.me.seesaw.core.domain.article.Article;
+import kr.me.seesaw.core.domain.category.Category;
+import kr.me.seesaw.core.domain.category.CategoryType;
+import kr.me.seesaw.core.domain.mapping.RoleMapping;
+import kr.me.seesaw.core.domain.role.Role;
+import kr.me.seesaw.core.domain.site.Site;
+import kr.me.seesaw.core.domain.systemadministrator.SystemAdministrator;
+import kr.me.seesaw.core.domain.token.BackofficeTokenState;
+import kr.me.seesaw.core.domain.user.User;
+import kr.me.seesaw.framework.TestDataInitializerConfig;
+import kr.me.seesaw.framework.security.JwtTokenProvider;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+
+/**
+ * 콘텐츠 접근 정책을 켠 상태에서 실제 JWT 인증으로 두 사이트 × 역할의 백오피스 경계를 검증한다(#177).
+ */
+@ActiveProfiles("test")
+@AutoConfigureMockMvc
+@Import(TestDataInitializerConfig.class)
+@SpringBootTest(properties = "kr.me.seesaw.content-access-policy-enabled=true")
+@Transactional
+class SiteRoleBoundaryApiTest {
+    static final String ORIGIN = "http://localhost:5173";
+
+    @Autowired MockMvc mvc;
+    @Autowired EntityManager em;
+    @Autowired JwtTokenProvider tokens;
+
+    private final Map<String, Site> sites = new HashMap<>();
+    private final Map<String, String> authorizations = new HashMap<>();
+    private final Map<String, User> users = new HashMap<>();
+
+    @BeforeEach
+    void setUp() {
+        Site a = site("test1.local"), b = site("test2.local");
+        sites.put("A", a); sites.put("B", b);
+        Role user = role("ROLE_USER"), manager = role("ROLE_MANAGER"), staff = role("ROLE_STAFF");
+
+        User admin = account("boundary-admin");
+        em.persist(new SystemAdministrator(admin));
+        map(account("boundary-manager"), a, user, manager);
+        map(account("boundary-staff"), a, user, staff);
+        map(account("boundary-user"), a, user);
+        account("boundary-none");
+        User multi = account("boundary-multi");
+        map(multi, a, user, staff);
+        map(multi, b, user, manager);
+        em.flush();
+
+        authorizations.put("ADMIN", backoffice("boundary-admin", "ROLE_ADMIN"));
+        authorizations.put("MANAGER", backoffice("boundary-manager", "ROLE_USER", "ROLE_MANAGER"));
+        authorizations.put("STAFF", backoffice("boundary-staff", "ROLE_USER", "ROLE_STAFF"));
+        authorizations.put("USER", backoffice("boundary-user", "ROLE_USER"));
+        authorizations.put("NONE", backoffice("boundary-none"));
+        authorizations.put("MULTI", backoffice("boundary-multi", "ROLE_USER", "ROLE_STAFF", "ROLE_MANAGER"));
+        // 웹 토큰은 사이트 A의 MANAGER라도 백오피스 작업에 쓸 수 없다
+        authorizations.put("MANAGER_WEB", web("boundary-manager", a, "ROLE_USER", "ROLE_MANAGER"));
+        em.flush(); em.clear();
+    }
+
+    @ParameterizedTest(name = "{0} @ 사이트 {1}: 회원 조회={2}, 카테고리 관리={3}, 사이트 수정={4}")
+    @CsvSource({
+            "ADMIN,       A, true,  true,  true",
+            "ADMIN,       B, true,  true,  true",
+            "MANAGER,     A, true,  true,  true",
+            "MANAGER,     B, false, false, false",
+            "STAFF,       A, true,  false, false",
+            "STAFF,       B, false, false, false",
+            "USER,        A, false, false, false",
+            "USER,        B, false, false, false",
+            "NONE,        A, false, false, false",
+            "NONE,        B, false, false, false",
+            "ANONYMOUS,   A, false, false, false",
+            "ANONYMOUS,   B, false, false, false",
+            "MULTI,       A, true,  false, false",
+            "MULTI,       B, true,  true,  true",
+            "MANAGER_WEB, A, false, false, false",
+            "MANAGER_WEB, B, false, false, false"
+    })
+    void 역할과_사이트별_백오피스_경계를_따른다(String actor, String siteKey, boolean members, boolean categories, boolean siteUpdate) throws Exception {
+        Site site = sites.get(siteKey);
+        assertThat(allowed(actor, get("/api/backoffice/members").param("siteId", site.getId()))).as("회원 조회").isEqualTo(members);
+        assertThat(allowed(actor, get("/api/backoffice/sites/{siteId}/categories", site.getId()))).as("카테고리 관리").isEqualTo(categories);
+        assertThat(allowed(actor, multipart("/api/backoffice/sites/{id}", site.getId())
+                .param("name", site.getName()).param("domainName", site.getDomainName())
+                .param("searchEngineExposed", "false").param("imageExposed", "false"))).as("사이트 수정").isEqualTo(siteUpdate);
+    }
+
+    @Test
+    void 다른_회원_글_삭제는_해당_사이트_관리자만_웹_토큰_사이트에서_허용한다() throws Exception {
+        Site a = sites.get("A"), b = sites.get("B");
+        Category category = new Category(); category.setSite(em.find(Site.class, a.getId())); category.setName("경계"); category.setType(CategoryType.BOARD); category.setSequence(0); category.setExposed(true); em.persist(category);
+        String first = article(category), second = article(category);
+        em.flush(); em.clear();
+
+        assertThat(allowedWith(web("boundary-user", a, "ROLE_USER"), delete("/api/articles/{id}", first))).as("USER").isFalse();
+        assertThat(allowedWith(web("boundary-multi", b, "ROLE_USER", "ROLE_MANAGER"), delete("/api/articles/{id}", first))).as("다른 사이트 MANAGER").isFalse();
+        assertThat(allowedWith(web("boundary-manager", b, "ROLE_USER", "ROLE_MANAGER"), delete("/api/articles/{id}", first))).as("다른 사이트로 발급된 웹 토큰").isFalse();
+        assertThat(allowedWith(web("boundary-manager", a, "ROLE_USER", "ROLE_MANAGER"), delete("/api/articles/{id}", first))).as("MANAGER").isTrue();
+        assertThat(allowedWith(authorizations.get("ADMIN"), delete("/api/articles/{id}", second))).as("ADMIN").isTrue();
+    }
+
+    private boolean allowed(String actor, MockHttpServletRequestBuilder request) throws Exception {
+        return allowedWith(authorizations.get(actor), request);
+    }
+
+    private boolean allowedWith(String authorization, MockHttpServletRequestBuilder request) throws Exception {
+        request.header("Origin", ORIGIN);
+        if (authorization != null) request.header("Authorization", authorization);
+        int status = mvc.perform(request).andReturn().getResponse().getStatus();
+        assertThat(status).as("거부는 4xx로 응답해야 한다").isLessThan(500);
+        return status < 300;
+    }
+
+    private String article(Category category) {
+        Article article = new Article(); article.setCategory(category); article.setTitle("다른 회원 글"); article.setContent("본문"); article.setExposed(true); em.persist(article); em.flush();
+        em.createNativeQuery("update tb_article set created_by = 'boundary-author' where id = :id").setParameter("id", article.getId()).executeUpdate();
+        return article.getId();
+    }
+
+    private Site site(String domain) {
+        return em.createQuery("select s from Site s where s.domainName = :domain", Site.class).setParameter("domain", domain).getSingleResult();
+    }
+
+    private Role role(String name) {
+        return em.createQuery("select r from Role r where r.name = :name", Role.class).setParameter("name", name).getResultList().stream().findFirst()
+                .orElseGet(() -> { Role role = new Role(); role.setName(name); role.setAlias(name); em.persist(role); return role; });
+    }
+
+    private User account(String username) {
+        User user = new User(); user.setUsername(username); em.persist(user);
+        em.persist(new BackofficeTokenState(user.getId()));
+        users.put(username, user);
+        return user;
+    }
+
+    private void map(User user, Site site, Role... roles) {
+        for (Role role : roles) {
+            RoleMapping mapping = new RoleMapping(); mapping.setUser(user); mapping.setSite(site); mapping.setRole(role); em.persist(mapping);
+        }
+    }
+
+    private String backoffice(String username, String... roles) {
+        User user = users.get(username);
+        return "Bearer " + tokens.generateTokenInfo(user.getUsername(), user.getId(), List.of(roles)).accessToken();
+    }
+
+    private String web(String username, Site site, String... roles) {
+        User user = users.get(username);
+        return "Bearer " + tokens.generateTokenInfo(user.getUsername(), user.getId(), List.of(roles), JwtTokenProvider.Purpose.WEB, site.getId()).accessToken();
+    }
+}
