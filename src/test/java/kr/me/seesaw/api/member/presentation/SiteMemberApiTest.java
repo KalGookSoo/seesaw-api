@@ -147,6 +147,30 @@ class SiteMemberApiTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.category.name").value("관리자 생성"));
     }
 
+    @Test void 카테고리_접근설정은_관리자만_사이트를_검증해_원자적으로_저장한다() throws Exception {
+        Category category = new Category(); category.setName("권한 테스트"); category.setType(CategoryType.BOARD);
+        category.setSite(em.find(Site.class, site1)); category.setSequence(0); em.persist(category); em.flush();
+        String categoryId = category.getId(); em.clear();
+        String path = "/api/backoffice/sites/" + site1 + "/categories/" + categoryId + "/access-settings";
+        mvc.perform(get(path).header("Origin", ORIGIN).header("Authorization", managerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.userRead").value(false)).andExpect(jsonPath("$.anonymousRead").value(false));
+        String valid = "{\"userRead\":true,\"userCreate\":true,\"anonymousRead\":true}";
+        for (String token : List.of(staffToken, userToken, webToken)) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(path).header("Origin", ORIGIN).header("Authorization", token).contentType("application/json").content(valid)).andExpect(status().is4xxClientError());
+        }
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/backoffice/sites/{site}/categories/{id}/access-settings", site2, categoryId)
+                .header("Origin", ORIGIN).header("Authorization", managerToken).contentType("application/json").content(valid)).andExpect(status().is4xxClientError());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(path).header("Origin", ORIGIN).header("Authorization", managerToken).contentType("application/json").content(valid))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.anonymousRead").value(true));
+        String invalid = "{\"userRead\":false,\"userCreate\":false,\"anonymousRead\":true}";
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(path).header("Origin", ORIGIN).header("Authorization", managerToken).contentType("application/json").content(invalid)).andExpect(status().is4xxClientError());
+        mvc.perform(get(path).header("Origin", ORIGIN).header("Authorization", adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.userRead").value(true)).andExpect(jsonPath("$.userCreate").value(true)).andExpect(jsonPath("$.anonymousRead").value(true));
+        String denied = "{\"userRead\":false,\"userCreate\":false,\"anonymousRead\":false}";
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(path).header("Origin", ORIGIN).header("Authorization", adminToken).contentType("application/json").content(denied)).andExpect(status().isOk());
+        mvc.perform(get(path).header("Origin", ORIGIN).header("Authorization", adminToken)).andExpect(jsonPath("$.userRead").value(false));
+    }
+
     @Test void 전역_사이트_상세는_백오피스_최고관리자에게만_허용한다() throws Exception {
         var profile = new kr.me.seesaw.core.domain.attachment.Attachment();
         profile.setReferenceId(site1); profile.setPathName("/images"); profile.setName("profile.png"); profile.setOriginalName("profile.png"); profile.setMimeType("image/png"); em.persist(profile);

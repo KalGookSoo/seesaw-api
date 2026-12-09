@@ -8,6 +8,8 @@ import kr.me.seesaw.api.category.CategoryService;
 import kr.me.seesaw.api.category.dto.CategoryResponse;
 import kr.me.seesaw.api.category.dto.UpdateBackofficeCategoryRequest;
 import kr.me.seesaw.api.category.dto.CreateBackofficeCategoryRequest;
+import kr.me.seesaw.api.category.dto.CategoryAccessSettings;
+import kr.me.seesaw.api.category.application.CategoryAccessSettingsService;
 import kr.me.seesaw.core.support.pattern.PatternMatcher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +33,7 @@ import java.util.Map;
 public class BackofficeCategoryApiController {
 
     private final CategoryService categoryService;
+    private final CategoryAccessSettingsService accessSettingsService;
 
     @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and @siteAuthorizationService.hasManagerRoleForSite(#siteId)")
     @GetMapping
@@ -56,5 +59,24 @@ public class BackofficeCategoryApiController {
             @PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String categoryId,
             @Valid @RequestBody UpdateBackofficeCategoryRequest request) {
         return ResponseEntity.ok(Map.of("category", categoryService.updateBackofficeCategory(siteId, categoryId, request)));
+    }
+
+    @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and @siteAuthorizationService.hasManagerRoleForCategory(#categoryId)")
+    @Operation(summary = "백오피스 카테고리 접근 설정 조회", description = "새 권한 모델을 준비하기 위한 설정이며 기존 콘텐츠 인가에는 아직 적용되지 않습니다.")
+    @GetMapping("/{categoryId}/access-settings")
+    public CategoryAccessSettings getAccessSettings(
+            @PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String siteId,
+            @PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String categoryId) {
+        return accessSettingsService.get(siteId, categoryId);
+    }
+
+    @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and @siteAuthorizationService.hasManagerRoleForCategory(#categoryId)")
+    @Operation(summary = "백오피스 카테고리 접근 설정 저장", description = "새 권한 모델을 준비하기 위한 설정이며 기존 콘텐츠 인가에는 아직 적용되지 않습니다.")
+    @PutMapping("/{categoryId}/access-settings")
+    public CategoryAccessSettings updateAccessSettings(
+            @PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String siteId,
+            @PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String categoryId,
+            @Valid @RequestBody CategoryAccessSettings request) {
+        return accessSettingsService.update(siteId, categoryId, request);
     }
 }
