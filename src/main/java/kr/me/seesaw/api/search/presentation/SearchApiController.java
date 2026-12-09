@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 import kr.me.seesaw.api.search.application.SearchService;
 import kr.me.seesaw.api.search.dto.SearchResponse;
 import kr.me.seesaw.core.support.pattern.PatternMatcher;
+import kr.me.seesaw.framework.security.ResolveOptionalJwt;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -24,6 +25,7 @@ public class SearchApiController {
 
     private final SearchService searchService;
 
+    @ResolveOptionalJwt
     @GetMapping
     public ResponseEntity<SearchResponse> search(
             @RequestParam @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String siteId,

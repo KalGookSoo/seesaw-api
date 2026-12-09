@@ -37,7 +37,8 @@ class ActivityServiceTest {
         when(permissions.hasPermission("allowed", BasePermission.READ)).thenReturn(true);
         when(principal.getAuthentication()).thenReturn(new UsernamePasswordAuthenticationToken("user", ""));
         when(articles.findActivity(eq("user"), eq(List.of("allowed", "denied")), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(article)));
-        ActivityService service = new ActivityService(articles, replies, votes, categories, permissions, principal);
+        ActivityService service = new ActivityService(articles, replies, votes, categories, permissions, principal,
+                mock(kr.me.seesaw.api.article.application.ArticleReadAccessService.class), new kr.me.seesaw.framework.context.properties.SeesawApiProperties());
         var page = service.find("site", "articles", PageRequest.of(0, 100));
         assertThat(page.getContent()).singleElement().satisfies(item -> {
             assertThat(item.title()).isEqualTo("제목");
@@ -54,7 +55,8 @@ class ActivityServiceTest {
         CategoryRepository categories = mock(CategoryRepository.class);
         when(categories.findAllBySiteIdAndExposed("site", true, Sort.unsorted())).thenReturn(List.of());
         ActivityService service = new ActivityService(articles, mock(ReplyRepository.class), mock(VoteRepository.class), categories,
-                mock(CategoryPermissionEvaluator.class), mock(PrincipalProvider.class));
+                mock(CategoryPermissionEvaluator.class), mock(PrincipalProvider.class),
+                mock(kr.me.seesaw.api.article.application.ArticleReadAccessService.class), new kr.me.seesaw.framework.context.properties.SeesawApiProperties());
         assertThat(service.find("site", "articles", PageRequest.of(0, 10))).isEmpty();
         verifyNoInteractions(articles);
     }

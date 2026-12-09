@@ -5,6 +5,8 @@ import jakarta.validation.constraints.Pattern;
 import kr.me.seesaw.api.vote.VoteService;
 import kr.me.seesaw.api.vote.dto.VoteSummaryResponse;
 import kr.me.seesaw.core.support.pattern.PatternMatcher;
+import kr.me.seesaw.api.article.application.ContentReadGuard;
+import kr.me.seesaw.framework.security.ResolveOptionalJwt;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -25,10 +27,14 @@ public class VoteApiController {
 
     private final VoteService voteService;
 
+    private final ContentReadGuard contentReadGuard;
+
+    @ResolveOptionalJwt
     @GetMapping
     public ResponseEntity<VoteSummaryResponse> getSummary(
             @RequestParam @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String referenceId
     ) {
+        contentReadGuard.requireReference(referenceId);
         return ResponseEntity.ok(voteService.getSummary(referenceId));
     }
 
@@ -37,6 +43,7 @@ public class VoteApiController {
     public ResponseEntity<VoteSummaryResponse> like(
             @PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String referenceId
     ) {
+        contentReadGuard.requireReference(referenceId);
         return ResponseEntity.ok(voteService.like(referenceId));
     }
 
@@ -45,6 +52,7 @@ public class VoteApiController {
     public ResponseEntity<VoteSummaryResponse> unlike(
             @PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String referenceId
     ) {
+        contentReadGuard.requireReference(referenceId);
         return ResponseEntity.ok(voteService.unlike(referenceId));
     }
 

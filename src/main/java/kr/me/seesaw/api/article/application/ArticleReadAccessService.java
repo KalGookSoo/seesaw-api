@@ -11,12 +11,16 @@ import kr.me.seesaw.core.domain.category.CategoryRepository;
 import kr.me.seesaw.core.domain.role.RoleName;
 import kr.me.seesaw.core.support.authentication.PrincipalProvider;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
@@ -32,9 +36,23 @@ public class ArticleReadAccessService {
     public ArticleReadPolicy.Scope scope(String categoryId) {
         Category category = categories.findById(categoryId).orElseThrow(NoSuchElementException::new);
         String siteId = category.getSite().getId();
+        return scope(category, sites.isOperatorOfSite(siteId), sites.isMemberOfSite(siteId));
+    }
+
+    /** 사이트의 모든 카테고리 식별자를 읽기 범위별로 나눈다. NONE 범위도 키로 포함한다. */
+    public Map<ArticleReadPolicy.Scope, List<String>> scopesOfSite(String siteId) {
         boolean operator = sites.isOperatorOfSite(siteId);
         boolean member = sites.isMemberOfSite(siteId);
-        List<CategoryAuthority> rows = authorities.findByCategoryId(categoryId);
+        Map<ArticleReadPolicy.Scope, List<String>> result = new EnumMap<>(ArticleReadPolicy.Scope.class);
+        for (ArticleReadPolicy.Scope scope : ArticleReadPolicy.Scope.values()) result.put(scope, new ArrayList<>());
+        for (Category category : categories.findAllBySiteId(siteId, Sort.unsorted())) {
+            result.get(scope(category, operator, member)).add(category.getId());
+        }
+        return result;
+    }
+
+    private ArticleReadPolicy.Scope scope(Category category, boolean operator, boolean member) {
+        List<CategoryAuthority> rows = authorities.findByCategoryId(category.getId());
         boolean memberRead = hasRead(rows, RoleName.ROLE_USER);
         boolean anonymousRead = hasRead(rows, RoleName.ROLE_ANONYMOUS);
         return ArticleReadPolicy.scope(operator, member, category.isExposed(), memberRead, anonymousRead);
