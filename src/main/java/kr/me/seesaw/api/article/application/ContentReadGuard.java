@@ -3,7 +3,9 @@ package kr.me.seesaw.api.article.application;
 import kr.me.seesaw.core.domain.article.Article;
 import kr.me.seesaw.core.domain.article.ArticleRepository;
 import kr.me.seesaw.core.domain.attachment.Attachment;
+import kr.me.seesaw.core.domain.article.ArticleReadPolicy;
 import kr.me.seesaw.core.domain.attachment.AttachmentRepository;
+import kr.me.seesaw.core.domain.event.EventRepository;
 import kr.me.seesaw.core.domain.reply.ReplyRepository;
 import kr.me.seesaw.core.domain.site.SiteRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.NoSuchElementException;
+import java.util.function.Predicate;
 
 @Service
 @Transactional(readOnly = true)
@@ -21,16 +24,18 @@ public class ContentReadGuard {
     private final AttachmentRepository attachments;
     private final ReplyRepository replies;
     private final SiteRepository sites;
+    private final EventRepository events;
     private final boolean enabled;
 
     public ContentReadGuard(ArticleReadAccessService access, ArticleRepository articles, AttachmentRepository attachments,
-                            ReplyRepository replies, SiteRepository sites,
+                            ReplyRepository replies, SiteRepository sites, EventRepository events,
                             @Value("${kr.me.seesaw.content-access-policy-enabled:false}") boolean enabled) {
         this.access = access;
         this.articles = articles;
         this.attachments = attachments;
         this.replies = replies;
         this.sites = sites;
+        this.events = events;
         this.enabled = enabled;
     }
 
@@ -47,6 +52,19 @@ public class ContentReadGuard {
     public void requireReply(String replyId) {
         if (!enabled) return;
         requireReadable(replies.findById(replyId).orElseThrow(NoSuchElementException::new).getArticle());
+    }
+
+    public void requireEvent(String eventId) {
+        if (!enabled) return;
+        requireReadable(events.findById(eventId).orElseThrow(NoSuchElementException::new).getArticle());
+    }
+
+    /** 카테고리의 읽기 범위로 작성자별 글을 읽을 수 있는지 판단한다. 정책이 꺼져 있으면 모두 허용한다. */
+    public Predicate<String> readableAuthorIn(String categoryId) {
+        if (!enabled) return author -> true;
+        ArticleReadPolicy.Scope scope = access.scope(categoryId);
+        String username = access.currentUsername();
+        return author -> ArticleReadPolicy.canRead(scope, username != null && username.equals(author));
     }
 
     public void requireAttachment(String attachmentId) {

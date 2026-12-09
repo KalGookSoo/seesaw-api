@@ -41,7 +41,8 @@ class DefaultEventWebServiceTest {
         when(eventRepository.findById("event")).thenReturn(Optional.of(event));
         when(eventRepository.update(event)).thenReturn(event);
         when(articleService.update(any(), any())).thenReturn(mock(ArticleResponse.class));
-        DefaultEventWebService service = new DefaultEventWebService(eventRepository, articleService, articleRepository);
+        DefaultEventWebService service = new DefaultEventWebService(eventRepository, articleService, articleRepository,
+                mock(kr.me.seesaw.api.article.application.ContentReadGuard.class));
 
         UpdateEventRequest request = new UpdateEventRequest();
         request.setCategoryId("category");

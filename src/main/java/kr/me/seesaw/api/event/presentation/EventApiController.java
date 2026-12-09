@@ -1,5 +1,7 @@
 package kr.me.seesaw.api.event.presentation;
 
+import kr.me.seesaw.api.article.application.ContentReadGuard;
+import kr.me.seesaw.framework.security.ResolveOptionalJwt;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -26,13 +28,18 @@ public class EventApiController {
 
     private final EventWebService eventWebService;
 
+    private final ContentReadGuard contentReadGuard;
+
+    @ResolveOptionalJwt
     @GetMapping
     public ResponseEntity<List<VEventResponse>> findAll(@Valid SearchEventsRequest request) {
         return ResponseEntity.ok(eventWebService.findAll(request));
     }
 
+    @ResolveOptionalJwt
     @GetMapping("/{id}")
     public ResponseEntity<VEventResponse> find(@PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id) {
+        contentReadGuard.requireEvent(id);
         return ResponseEntity.ok(eventWebService.find(id));
     }
 

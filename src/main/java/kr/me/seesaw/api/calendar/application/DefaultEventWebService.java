@@ -1,5 +1,7 @@
 package kr.me.seesaw.api.calendar.application;
 
+import kr.me.seesaw.api.article.application.ContentReadGuard;
+import java.util.function.Predicate;
 import kr.me.seesaw.api.article.ArticleService;
 import kr.me.seesaw.api.calendar.EventWebService;
 import kr.me.seesaw.api.article.dto.CreateArticleRequest;
@@ -40,11 +42,15 @@ public class DefaultEventWebService implements EventWebService {
 
     private final ArticleRepository articleRepository;
 
+    private final ContentReadGuard contentReadGuard;
+
     @Override
     @Transactional(readOnly = true)
     public List<VEventResponse> findAll(SearchEventsRequest request) {
         logger.debug("이벤트 목록 조회: request={}", request);
+        Predicate<String> readable = contentReadGuard.readableAuthorIn(request.categoryId());
         return eventRepository.findAll(request.categoryId(), request.start(), request.end(), request.query()).stream()
+                .filter(event -> readable.test(event.getArticle().getCreatedBy()))
                 .map(VEventResponse::new)
                 .collect(Collectors.toList());
     }
