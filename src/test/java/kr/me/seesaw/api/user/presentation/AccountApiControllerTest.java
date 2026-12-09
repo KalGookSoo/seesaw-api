@@ -72,7 +72,7 @@ class AccountApiControllerTest {
         if (admin) em.persist(new SystemAdministrator(user));
         if (!web) em.persist(new BackofficeTokenState(user.getId()));
         em.flush();
-        return "Bearer " + (web ? tokens.generateTokenInfo(username, user.getId(), List.of(role), JwtTokenProvider.Purpose.WEB, "site") : tokens.generateTokenInfo(username, user.getId(), List.of(role))).accessToken();
+        return "Bearer " + (web ? tokens.generateTokenInfo(username, user.getId(), List.of(role), JwtTokenProvider.Purpose.WEB, memberSite(user)) : tokens.generateTokenInfo(username, user.getId(), List.of(role))).accessToken();
     }
 
     @Test void 최고관리자만_계정목록을_검색하고_민감한_패스워드는_반환하지_않는다() throws Exception {
@@ -116,7 +116,7 @@ class AccountApiControllerTest {
         String admin = token("admin", "ROLE_ADMIN", true, false);
         String targetToken = token("manager", "ROLE_MANAGER", false, false);
         User target = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", "manager").getSingleResult();
-        var web = tokens.generateTokenInfo(target.getUsername(), target.getId(), List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, "site");
+        var web = tokens.generateTokenInfo(target.getUsername(), target.getId(), List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, memberSite(target));
         var result = mvc.perform(post("/api/backoffice/accounts/{id}/temporary-password", target.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", admin))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store")).andReturn();
         String password = mapper.readTree(result.getResponse().getContentAsString()).get("password").asText();
@@ -139,7 +139,7 @@ class AccountApiControllerTest {
         String targetToken = token("manager", "ROLE_MANAGER", false, false);
         User target = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", "manager").getSingleResult();
         var backoffice = tokens.generateTokenInfo(target.getUsername(), target.getId(), List.of("ROLE_MANAGER"));
-        var web = tokens.generateTokenInfo(target.getUsername(), target.getId(), List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, "site");
+        var web = tokens.generateTokenInfo(target.getUsername(), target.getId(), List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, memberSite(target));
         for (int i = 0; i < 2; i++) mvc.perform(post("/api/backoffice/accounts/{id}/sessions/invalidate", target.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", admin)).andExpect(status().isNoContent());
         mvc.perform(get("/api/backoffice/me").header("Origin", "http://localhost:5173").header("Authorization", targetToken)).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/token/refresh").contentType("application/json").content("{\"refreshToken\":\"" + backoffice.refreshToken() + "\"}")).andExpect(status().isUnauthorized());
@@ -173,7 +173,7 @@ class AccountApiControllerTest {
         target.setCredentialsExpiredDate(LocalDateTime.now().minusDays(1));
         String passwordHash = target.getPassword();
         var backoffice = tokens.generateTokenInfo(target.getUsername(), target.getId(), List.of("ROLE_MANAGER"));
-        var web = tokens.generateTokenInfo(target.getUsername(), target.getId(), List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, "site");
+        var web = tokens.generateTokenInfo(target.getUsername(), target.getId(), List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, memberSite(target));
         mvc.perform(post("/api/backoffice/accounts/{id}/password-expiration/extend", target.getId()).header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", admin)).andExpect(status().isOk()).andExpect(jsonPath("$.expiresAt").exists());
         assertThat(target.getPassword()).isEqualTo(passwordHash);
         assertThat(target.getCredentialsExpiredDate()).isBetween(LocalDateTime.now().plusMonths(6).minusMinutes(1), LocalDateTime.now().plusMonths(6).plusMinutes(1));
@@ -193,4 +193,8 @@ class AccountApiControllerTest {
         mvc.perform(post("/api/backoffice/accounts/{id}/password-expiration/extend", "00000000-0000-4000-8000-000000000000").header("Origin", "http://localhost:5173").header("X-Seesaw-Client", "backoffice").header("Authorization", admin)).andExpect(status().isNotFound());
     }
 
+    /** 웹 토큰은 회원인 사이트에만 유효하므로 시드 데이터의 실제 회원 사이트를 사용한다. */
+    private String memberSite(User member) {
+        return em.createQuery("select rm.site.id from RoleMapping rm where rm.user = :user", String.class).setParameter("user", member).setMaxResults(1).getSingleResult();
+    }
 }

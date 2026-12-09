@@ -2,6 +2,7 @@ package kr.me.seesaw.framework.web.filter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import kr.me.seesaw.api.sign.application.BackofficePasswordService;
+import kr.me.seesaw.api.sign.application.WebTokenMembershipService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -58,6 +59,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final SystemAdministratorService systemAdministratorService;
 
     private final BackofficePasswordService backofficePasswordService;
+
+    private final WebTokenMembershipService webTokenMembershipService;
     private final SeesawApiProperties seesawApiProperties;
 
     @Override
@@ -80,6 +83,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     long version = jwtTokenProvider.getBackofficeVersion(token);
                     backofficePasswordService.validateVersion(authentication.getName(), version);
                     request.setAttribute(BACKOFFICE_VERSION_ATTRIBUTE, version);
+                } else if (authentication.getAuthorities().stream().anyMatch(authority -> "TOKEN_PURPOSE_WEB".equals(authority.getAuthority()))) {
+                    webTokenMembershipService.validate(authentication.getName(), (String) authentication.getDetails());
                 }
                 if (admin && (!backoffice || !systemAdministratorService.isSystemAdministrator(authentication.getName()))) {
                     throw new BadCredentialsException("최고관리자 권한이 유효하지 않습니다.");

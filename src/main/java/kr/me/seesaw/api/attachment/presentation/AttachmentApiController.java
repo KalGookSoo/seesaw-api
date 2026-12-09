@@ -196,7 +196,7 @@ public class AttachmentApiController {
         }
     }
 
-    @PreAuthorize("@siteAuthorizationService.hasManagerRoleForAttachment(#id) or @defaultAttachmentPermissionService.isOwner(#id)")
+    @PreAuthorize("@siteAuthorizationService.hasManagerRoleForAttachment(#id) or (@siteAuthorizationService.isTokenSiteForAttachment(#id) and @defaultAttachmentPermissionService.isOwner(#id)))")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteAttachment(@PathVariable("id") @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id) {
         contentReadGuard.requireAttachment(id);

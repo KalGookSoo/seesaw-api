@@ -107,7 +107,7 @@ class DefaultAuthenticationServiceTest {
     private kr.me.seesaw.core.domain.token.BackofficeTokenStateRepository tokenStates;
 
     private DefaultAuthenticationService createService() {
-        return new DefaultAuthenticationService(userRepository, roleRepository, jwtTokenProvider, passwordEncoder, principalProvider, systemAdministratorRepository, tokenStates);
+        return new DefaultAuthenticationService(userRepository, roleRepository, jwtTokenProvider, passwordEncoder, principalProvider, systemAdministratorRepository, tokenStates, org.mockito.Mockito.mock(WebTokenMembershipService.class));
     }
 
 }

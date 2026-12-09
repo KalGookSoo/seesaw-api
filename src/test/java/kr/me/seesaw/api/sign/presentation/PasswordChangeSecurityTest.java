@@ -39,7 +39,7 @@ class PasswordChangeSecurityTest {
         em.persist(state);
         em.flush();
         var backoffice = tokens.generateTokenInfo(user.getUsername(), user.getId(), List.of("ROLE_USER"));
-        var web = tokens.generateTokenInfo(user.getUsername(), user.getId(), List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, "site-test");
+        var web = tokens.generateTokenInfo(user.getUsername(), user.getId(), List.of("ROLE_USER"), JwtTokenProvider.Purpose.WEB, memberSite(user));
         String body = "{\"currentPassword\":\"old-pass\",\"newPassword\":\"new-pass\"}";
 
         mvc.perform(post("/api/password/change").contentType("application/json").content("{\"currentPassword\":\"wrong\",\"newPassword\":\"new-pass\"}").header("Authorization", "Bearer " + backoffice.accessToken())).andExpect(status().isUnauthorized());
@@ -53,5 +53,10 @@ class PasswordChangeSecurityTest {
         mvc.perform(post("/api/sign-in").contentType("application/json").content("{\"username\":\"user\",\"password\":\"new-pass\"}")).andExpect(status().isOk());
         mvc.perform(get("/api/me").header("Authorization", "Bearer " + web.accessToken())).andExpect(status().isOk());
         mvc.perform(post("/api/token/refresh").contentType("application/json").content("{\"refreshToken\":\"" + web.refreshToken() + "\"}")).andExpect(status().isOk());
+    }
+
+    /** 웹 토큰은 회원인 사이트에만 유효하므로 시드 데이터의 실제 회원 사이트를 사용한다. */
+    private String memberSite(User member) {
+        return em.createQuery("select rm.site.id from RoleMapping rm where rm.user = :user", String.class).setParameter("user", member).setMaxResults(1).getSingleResult();
     }
 }

@@ -126,7 +126,7 @@ public class ArticleApiController {
         return ResponseEntity.ok(message);
     }
 
-    @PreAuthorize("@articlePermissionContext.isOwner(#id, authentication.name)")
+    @PreAuthorize("@siteAuthorizationService.isTokenSiteForArticle(#id) and @articlePermissionContext.isOwner(#id, authentication.name)")
     @PostMapping("/{id}")
     public ResponseEntity<String> update(@PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id, @Valid UpdateArticleRequest command) throws IOException {
         articleService.update(id, command);
@@ -134,7 +134,7 @@ public class ArticleApiController {
         return ResponseEntity.ok(message);
     }
 
-    @PreAuthorize("@siteAuthorizationService.hasManagerRoleForArticle(#id) or @articlePermissionContext.isOwner(#id, authentication.name)")
+    @PreAuthorize("@siteAuthorizationService.hasManagerRoleForArticle(#id) or (@siteAuthorizationService.isTokenSiteForArticle(#id) and @articlePermissionContext.isOwner(#id, authentication.name))")
     @DeleteMapping("/{id}")
     public ResponseEntity<String> delete(@PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id) {
         articleService.delete(id);

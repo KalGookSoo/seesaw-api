@@ -56,6 +56,8 @@ public class DefaultAuthenticationService implements AuthenticationService {
 
     private final BackofficeTokenStateRepository tokenStates;
 
+    private final WebTokenMembershipService webTokenMembershipService;
+
     /**
      * 사용자 로그인을 처리합니다.
      *
@@ -120,6 +122,9 @@ public class DefaultAuthenticationService implements AuthenticationService {
         long version = context.purpose() == JwtTokenProvider.Purpose.BACKOFFICE ? tokenStates.findByUserId(user.getId()).orElseThrow(() -> new BadCredentialsException("인증이 만료되었습니다.")).getTokenVersion() : 0L;
         if (context.purpose() == JwtTokenProvider.Purpose.BACKOFFICE && version != context.backofficeTokenVersion()) {
             throw new BadCredentialsException("인증이 만료되었습니다.");
+        }
+        if (context.purpose() == JwtTokenProvider.Purpose.WEB) {
+            webTokenMembershipService.validate(user.getUsername(), context.siteId());
         }
         UserPrincipal userPrincipal = context.purpose() == JwtTokenProvider.Purpose.WEB
                 ? createUserPrincipal(user, context.siteId()) : createUserPrincipal(user);

@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service("siteAuthorizationService")
 @RequiredArgsConstructor
@@ -109,6 +110,48 @@ public class SiteAuthorizationService {
 
     public boolean hasManagerRoleForAllArticles(Collection<String> articleIds) {
         return articleIds != null && articleIds.stream().allMatch(this::hasManagerRoleForArticle);
+    }
+
+    /**
+     * 웹 토큰이면 토큰에 묶인 사이트가 게시글의 사이트와 같은지 확인한다.
+     * 백오피스 토큰은 사이트에 묶이지 않으므로 기존 소유자 검사만 따른다.
+     */
+    public boolean isTokenSiteForArticle(String articleId) {
+        return isTokenSite(articleRepository.findById(articleId)
+                .map(Article::getCategoryId)
+                .flatMap(categoryRepository::findById)
+                .map(Category::getSiteId));
+    }
+
+    public boolean isTokenSiteForReply(String replyId) {
+        return isTokenSite(replyRepository.findById(replyId)
+                .map(reply -> reply.getArticle().getCategoryId())
+                .flatMap(categoryRepository::findById)
+                .map(Category::getSiteId));
+    }
+
+    public boolean isTokenSiteForAttachment(String attachmentId) {
+        return attachmentRepository.findById(attachmentId)
+                .map(kr.me.seesaw.core.domain.attachment.Attachment::getReferenceId)
+                .map(this::isTokenSiteForArticle)
+                .orElse(false);
+    }
+
+    public boolean isTokenSiteForEvent(String eventId) {
+        return isTokenSite(eventRepository.findById(eventId)
+                .map(event -> event.getArticle().getCategoryId())
+                .flatMap(categoryRepository::findById)
+                .map(Category::getSiteId));
+    }
+
+    private boolean isTokenSite(Optional<String> siteId) {
+        Authentication authentication = principalProvider.getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return false;
+        }
+        boolean webToken = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "TOKEN_PURPOSE_WEB".equals(authority.getAuthority()));
+        return !webToken || siteId.map(id -> id.equals(authentication.getDetails())).orElse(false);
     }
 
     private boolean hasRoleForSite(String siteId, Collection<RoleName> roleNames) {

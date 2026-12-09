@@ -52,7 +52,7 @@ public class ReplyApiController {
         return ResponseEntity.ok(message);
     }
 
-    @PreAuthorize("@replyPermissionService.isOwner(#id)")
+    @PreAuthorize("@siteAuthorizationService.isTokenSiteForReply(#id) and @replyPermissionService.isOwner(#id)")
     @PostMapping(value = "/{id}", produces = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<String> update(@PathVariable("id") @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id, @Valid UpdateReplyRequest command) {
         contentReadGuard.requireReply(id);
@@ -61,7 +61,7 @@ public class ReplyApiController {
         return ResponseEntity.ok(message);
     }
 
-    @PreAuthorize("@siteAuthorizationService.hasManagerRoleForReply(#id) or @replyPermissionService.isOwner(#id)")
+    @PreAuthorize("@siteAuthorizationService.hasManagerRoleForReply(#id) or (@siteAuthorizationService.isTokenSiteForReply(#id) and @replyPermissionService.isOwner(#id))")
     @DeleteMapping("/{id}")
     public ResponseEntity<String> delete(@PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id) {
         contentReadGuard.requireReply(id);
