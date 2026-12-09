@@ -55,4 +55,13 @@ class PermissionSecurityTest {
     @Test void 사이트관리자_권한변경_허용() throws Exception {
         mvc.perform(post("/api/permissions").contentType("application/json").content(body()).header("Authorization", token("manager", "ROLE_MANAGER"))).andExpect(status().isOk());
     }
+    @Test void 권한_조회는_웹_토큰을_허용하고_저장은_백오피스_토큰만_허용한다() throws Exception {
+        String web = webToken("manager", category("자유").getSite().getId());
+        mvc.perform(get("/api/permissions").param("targetId", category("자유").getId()).header("Authorization", web)).andExpect(status().isOk());
+        mvc.perform(post("/api/permissions").contentType("application/json").content(body()).header("Authorization", web)).andExpect(status().isUnauthorized());
+    }
+    private String webToken(String username, String siteId) {
+        User user = em.createQuery("select u from User u where u.username = :name", User.class).setParameter("name", username).getSingleResult();
+        return "Bearer " + tokens.generateTokenInfo(username, user.getId(), List.of("ROLE_MANAGER"), JwtTokenProvider.Purpose.WEB, siteId).accessToken();
+    }
 }

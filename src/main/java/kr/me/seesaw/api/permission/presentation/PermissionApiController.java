@@ -31,7 +31,7 @@ public class PermissionApiController {
         return ResponseEntity.ok(Map.of("permissions", permissions));
     }
 
-    @PreAuthorize("isAuthenticated() and @siteAuthorizationService.hasManagerRoleForCategory(#command.targetId)")
+    @PreAuthorize("isAuthenticated() and hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and @siteAuthorizationService.hasManagerRoleForCategory(#command.targetId)")
     @PostMapping
     public ResponseEntity<Map<String, PermissionResponse>> savePermission(@Valid @RequestBody SavePermissionRequest command) {
         PermissionResponse permission = permissionService.savePermission(command);
