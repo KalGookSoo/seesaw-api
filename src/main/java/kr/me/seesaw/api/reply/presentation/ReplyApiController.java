@@ -61,7 +61,7 @@ public class ReplyApiController {
         return ResponseEntity.ok(message);
     }
 
-    @PreAuthorize("@siteAuthorizationService.hasManagerRoleForReply(#id) or (@siteAuthorizationService.isTokenSiteForReply(#id) and @replyPermissionService.isOwner(#id))")
+    @PreAuthorize("@siteAuthorizationService.isOperatorForReply(#id) or (@siteAuthorizationService.isTokenSiteForReply(#id) and @replyPermissionService.isOwner(#id))")
     @DeleteMapping("/{id}")
     public ResponseEntity<String> delete(@PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id) {
         contentReadGuard.requireReply(id);

@@ -134,7 +134,7 @@ public class ArticleApiController {
         return ResponseEntity.ok(message);
     }
 
-    @PreAuthorize("@siteAuthorizationService.hasManagerRoleForArticle(#id) or (@siteAuthorizationService.isTokenSiteForArticle(#id) and @articlePermissionContext.isOwner(#id, authentication.name))")
+    @PreAuthorize("@siteAuthorizationService.isOperatorForArticle(#id) or (@siteAuthorizationService.isTokenSiteForArticle(#id) and @articlePermissionContext.isOwner(#id, authentication.name))")
     @DeleteMapping("/{id}")
     public ResponseEntity<String> delete(@PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id) {
         articleService.delete(id);
@@ -142,7 +142,7 @@ public class ArticleApiController {
         return ResponseEntity.ok(message);
     }
 
-    @PreAuthorize("@siteAuthorizationService.hasManagerRoleForAllArticles(#ids)")
+    @PreAuthorize("@siteAuthorizationService.isOperatorForAllArticles(#ids)")
     @DeleteMapping
     public ResponseEntity<String> deleteAll(@RequestBody List<String> ids) {
         articleService.deleteAll(ids);
@@ -150,7 +150,7 @@ public class ArticleApiController {
         return ResponseEntity.ok(message);
     }
 
-    @PreAuthorize("@siteAuthorizationService.hasManagerRoleForArticle(#id)")
+    @PreAuthorize("@siteAuthorizationService.isOperatorForArticle(#id) and @siteAuthorizationService.isOperatorForCategory(#command.categoryId)")
     @PutMapping("/{id}/move")
     public ResponseEntity<String> move(@PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id, @Valid MoveArticleRequest command) {
         articleService.move(id, command);

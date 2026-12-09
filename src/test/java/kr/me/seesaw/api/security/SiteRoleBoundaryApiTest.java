@@ -33,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
  * 콘텐츠 접근 정책을 켠 상태에서 실제 JWT 인증으로 두 사이트 × 역할의 백오피스 경계를 검증한다(#177).
@@ -121,6 +122,27 @@ class SiteRoleBoundaryApiTest {
         assertThat(allowedWith(web("boundary-manager", b, "ROLE_USER", "ROLE_MANAGER"), delete("/api/articles/{id}", first))).as("다른 사이트로 발급된 웹 토큰").isFalse();
         assertThat(allowedWith(web("boundary-manager", a, "ROLE_USER", "ROLE_MANAGER"), delete("/api/articles/{id}", first))).as("MANAGER").isTrue();
         assertThat(allowedWith(authorizations.get("ADMIN"), delete("/api/articles/{id}", second))).as("ADMIN").isTrue();
+    }
+
+    @Test
+    void STAFF는_소속_사이트의_다른_회원_글을_삭제하고_사이트_안에서만_이동한다() throws Exception {
+        Site a = sites.get("A"), b = sites.get("B");
+        Category source = category(a, "출발"), target = category(a, "대상"), outside = category(b, "다른 사이트");
+        String first = article(source), second = article(source);
+        em.flush(); em.clear();
+        String staffWeb = web("boundary-staff", a, "ROLE_USER", "ROLE_STAFF");
+
+        assertThat(allowedWith(web("boundary-multi", b, "ROLE_USER", "ROLE_MANAGER"), delete("/api/articles/{id}", first))).as("B 토큰의 A STAFF·B MANAGER").isFalse();
+        assertThat(allowedWith(staffWeb, put("/api/articles/{id}/move", first).param("categoryId", outside.getId()))).as("다른 사이트 카테고리로 이동").isFalse();
+        assertThat(allowedWith(web("boundary-manager", a, "ROLE_USER", "ROLE_MANAGER"), put("/api/articles/{id}/move", first).param("categoryId", outside.getId()))).as("MANAGER도 다른 사이트로 이동 불가").isFalse();
+        assertThat(allowedWith(staffWeb, put("/api/articles/{id}/move", first).param("categoryId", target.getId()))).as("사이트 안 이동").isTrue();
+        assertThat(allowedWith(staffWeb, delete("/api/articles/{id}", second))).as("STAFF 삭제").isTrue();
+        assertThat(allowedWith(authorizations.get("STAFF"), get("/api/backoffice/sites/{siteId}/categories", a.getId()))).as("STAFF 카테고리 관리").isFalse();
+    }
+
+    private Category category(Site site, String name) {
+        Category category = new Category(); category.setSite(em.find(Site.class, site.getId())); category.setName(name); category.setType(CategoryType.BOARD); category.setSequence(0); category.setExposed(true); em.persist(category);
+        return category;
     }
 
     private boolean allowed(String actor, MockHttpServletRequestBuilder request) throws Exception {

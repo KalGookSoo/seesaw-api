@@ -49,7 +49,7 @@ public class EventApiController {
         return ResponseEntity.ok(eventWebService.create(command));
     }
 
-    @PreAuthorize("isAuthenticated() and (@siteAuthorizationService.hasManagerRoleForEvent(#id) or (@siteAuthorizationService.isTokenSiteForEvent(#id) and @eventContext.isOwner(#id)))")
+    @PreAuthorize("isAuthenticated() and (@siteAuthorizationService.isOperatorForEvent(#id) or (@siteAuthorizationService.isTokenSiteForEvent(#id) and @eventContext.isOwner(#id)))")
     @PutMapping("/{id}")
     public ResponseEntity<VEventResponse> update(
             @PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id,
@@ -58,7 +58,7 @@ public class EventApiController {
         return ResponseEntity.ok(eventWebService.update(id, command));
     }
 
-    @PreAuthorize("@siteAuthorizationService.hasManagerRoleForEvent(#id) or (@siteAuthorizationService.isTokenSiteForEvent(#id) and @eventContext.isOwner(#id))")
+    @PreAuthorize("@siteAuthorizationService.isOperatorForEvent(#id) or (@siteAuthorizationService.isTokenSiteForEvent(#id) and @eventContext.isOwner(#id))")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id) {
         eventWebService.delete(id);

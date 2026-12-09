@@ -75,42 +75,46 @@ public class SiteAuthorizationService {
                 .orElse(false);
     }
 
-    public boolean hasManagerRoleForArticle(String articleId) {
+    /**
+     * 콘텐츠 운영(다른 회원 콘텐츠 수정·삭제·이동)은 해당 사이트의 MANAGER·STAFF와 시스템 관리자에게 허용한다.
+     */
+    public boolean isOperatorForCategory(String categoryId) {
+        return categoryRepository.findById(categoryId)
+                .map(Category::getSiteId)
+                .map(this::isOperatorOfSite)
+                .orElse(false);
+    }
+
+    public boolean isOperatorForArticle(String articleId) {
         return articleRepository.findById(articleId)
                 .map(Article::getCategoryId)
-                .map(categoryRepository::findById)
-                .flatMap(category -> category.map(Category::getSiteId))
-                .map(this::hasManagerRoleForSite)
+                .map(this::isOperatorForCategory)
                 .orElse(false);
     }
 
-    public boolean hasManagerRoleForReply(String replyId) {
+    public boolean isOperatorForAllArticles(Collection<String> articleIds) {
+        return articleIds != null && articleIds.stream().allMatch(this::isOperatorForArticle);
+    }
+
+    public boolean isOperatorForReply(String replyId) {
         return replyRepository.findById(replyId)
                 .map(reply -> reply.getArticle().getCategoryId())
-                .map(categoryRepository::findById)
-                .flatMap(category -> category.map(Category::getSiteId))
-                .map(this::hasManagerRoleForSite)
+                .map(this::isOperatorForCategory)
                 .orElse(false);
     }
 
-    public boolean hasManagerRoleForAttachment(String attachmentId) {
+    public boolean isOperatorForAttachment(String attachmentId) {
         return attachmentRepository.findById(attachmentId)
                 .map(kr.me.seesaw.core.domain.attachment.Attachment::getReferenceId)
-                .map(this::hasManagerRoleForArticle)
+                .map(this::isOperatorForArticle)
                 .orElse(false);
     }
 
-    public boolean hasManagerRoleForEvent(String eventId) {
+    public boolean isOperatorForEvent(String eventId) {
         return eventRepository.findById(eventId)
                 .map(event -> event.getArticle().getCategoryId())
-                .map(categoryRepository::findById)
-                .flatMap(category -> category.map(Category::getSiteId))
-                .map(this::hasManagerRoleForSite)
+                .map(this::isOperatorForCategory)
                 .orElse(false);
-    }
-
-    public boolean hasManagerRoleForAllArticles(Collection<String> articleIds) {
-        return articleIds != null && articleIds.stream().allMatch(this::hasManagerRoleForArticle);
     }
 
     /**
