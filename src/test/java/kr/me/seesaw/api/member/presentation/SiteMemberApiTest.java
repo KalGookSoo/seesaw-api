@@ -131,6 +131,22 @@ class SiteMemberApiTest {
         org.assertj.core.api.Assertions.assertThat(saved.getParent().getId()).isEqualTo(parentId);
     }
 
+    @Test void 카테고리_생성은_해당_사이트_관리자만_허용하고_부모_사이트를_검증한다() throws Exception {
+        Category parent = new Category(); parent.setName("상위"); parent.setType(CategoryType.NONE); parent.setSite(em.find(Site.class, site1)); parent.setSequence(0); em.persist(parent);
+        Category other = new Category(); other.setName("다른 사이트"); other.setType(CategoryType.NONE); other.setSite(em.find(Site.class, site2)); other.setSequence(0); em.persist(other);
+        em.flush(); String parentId = parent.getId(), otherId = other.getId(); em.clear();
+        String json = "{\"name\":\"새 게시판\",\"type\":\"BOARD\",\"siteExposed\":false,\"siteExposedOrder\":0,\"exposed\":true,\"sequence\":0,\"parentId\":\"" + parentId + "\"}";
+        for (String token : List.of(staffToken, userToken, webToken)) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/backoffice/sites/{site}/categories", site1).header("Origin", ORIGIN).header("Authorization", token).contentType("application/json").content(json)).andExpect(status().is4xxClientError());
+        }
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/backoffice/sites/{site}/categories", site2).header("Origin", ORIGIN).header("Authorization", managerToken).contentType("application/json").content(json)).andExpect(status().is4xxClientError());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/backoffice/sites/{site}/categories", site1).header("Origin", ORIGIN).header("Authorization", managerToken).contentType("application/json").content(json.replace(parentId, otherId))).andExpect(status().is4xxClientError());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/backoffice/sites/{site}/categories", site1).header("Origin", ORIGIN).cookie(new jakarta.servlet.http.Cookie("SEESAW_BACKOFFICE_ACCESS_TOKEN", managerToken.substring(7))).contentType("application/json").content(json))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.category.name").value("새 게시판")).andExpect(jsonPath("$.category.siteId").value(site1));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/backoffice/sites/{site}/categories", site1).header("Origin", ORIGIN).header("Authorization", adminToken).contentType("application/json").content(json.replace("새 게시판", "관리자 생성")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.category.name").value("관리자 생성"));
+    }
+
     @Test void 전역_사이트_상세는_백오피스_최고관리자에게만_허용한다() throws Exception {
         var profile = new kr.me.seesaw.core.domain.attachment.Attachment();
         profile.setReferenceId(site1); profile.setPathName("/images"); profile.setName("profile.png"); profile.setOriginalName("profile.png"); profile.setMimeType("image/png"); em.persist(profile);

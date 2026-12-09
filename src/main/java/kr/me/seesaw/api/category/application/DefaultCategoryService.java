@@ -5,6 +5,7 @@ import kr.me.seesaw.api.category.dto.CreateCategoryRequest;
 import kr.me.seesaw.api.category.dto.MoveCategoryRequest;
 import kr.me.seesaw.api.category.dto.UpdateCategoryRequest;
 import kr.me.seesaw.api.category.dto.UpdateBackofficeCategoryRequest;
+import kr.me.seesaw.api.category.dto.CreateBackofficeCategoryRequest;
 import kr.me.seesaw.core.support.hierarchy.HierarchicalFactory;
 import kr.me.seesaw.core.domain.category.Category;
 import kr.me.seesaw.core.domain.site.Site;
@@ -54,6 +55,19 @@ public class DefaultCategoryService implements CategoryService {
 
         Category savedCategory = categoryRepository.save(category);
         return new CategoryResponse(savedCategory);
+    }
+
+    @Override
+    public CategoryResponse createBackofficeCategory(String siteId, CreateBackofficeCategoryRequest command) {
+        if (command.parentId() != null) {
+            categoryRepository.findById(command.parentId())
+                    .filter(parent -> siteId.equals(parent.getSite().getId()))
+                    .orElseThrow(() -> new NoSuchElementException("해당 사이트의 부모 카테고리를 찾을 수 없습니다."));
+        }
+        return createCategory(CreateCategoryRequest.builder()
+                .siteId(siteId).parentId(command.parentId()).name(command.name()).description(command.description())
+                .type(command.type()).siteExposed(command.siteExposed()).siteExposedOrder(command.siteExposedOrder())
+                .exposed(command.exposed()).sequence(command.sequence()).build());
     }
 
     @Transactional(readOnly = true)

@@ -5,12 +5,15 @@ import kr.me.seesaw.api.category.dto.MoveCategoryRequest;
 import kr.me.seesaw.api.category.dto.UpdateCategoryRequest;
 import kr.me.seesaw.api.category.dto.CategoryResponse;
 import kr.me.seesaw.api.category.dto.UpdateBackofficeCategoryRequest;
+import kr.me.seesaw.api.category.dto.CreateBackofficeCategoryRequest;
 
 import java.util.List;
 
 public interface CategoryService {
 
     CategoryResponse createCategory(CreateCategoryRequest command);
+
+    CategoryResponse createBackofficeCategory(String siteId, CreateBackofficeCategoryRequest command);
 
     CategoryResponse getCategoryById(String id);
 
