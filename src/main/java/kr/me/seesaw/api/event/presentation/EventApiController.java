@@ -43,13 +43,13 @@ public class EventApiController {
         return ResponseEntity.ok(eventWebService.find(id));
     }
 
-    @PreAuthorize("isAuthenticated() and (@siteAuthorizationService.hasManagerRoleForCategory(#command.categoryId) or @categoryPermissionEvaluator.hasPermission(#command.categoryId, T(org.springframework.security.acls.domain.BasePermission).CREATE))")
+    @PreAuthorize("isAuthenticated() and (@siteAuthorizationService.isOperatorForCategory(#command.categoryId) or @categoryPermissionEvaluator.hasPermission(#command.categoryId, T(org.springframework.security.acls.domain.BasePermission).CREATE))")
     @PostMapping
     public ResponseEntity<VEventResponse> create(@Valid CreateEventRequest command) throws IOException {
         return ResponseEntity.ok(eventWebService.create(command));
     }
 
-    @PreAuthorize("isAuthenticated() and (@siteAuthorizationService.isOperatorForEvent(#id) or (@siteAuthorizationService.isTokenSiteForEvent(#id) and @eventContext.isOwner(#id)))")
+    @PreAuthorize("isAuthenticated() and @siteAuthorizationService.isTokenSiteForEvent(#id) and @eventContext.isOwner(#id)")
     @PutMapping("/{id}")
     public ResponseEntity<VEventResponse> update(
             @PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id,

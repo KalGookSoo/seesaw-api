@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManager;
 import kr.me.seesaw.core.domain.article.Article;
 import kr.me.seesaw.core.domain.category.Category;
 import kr.me.seesaw.core.domain.category.CategoryType;
+import kr.me.seesaw.core.domain.event.VEvent;
 import kr.me.seesaw.core.domain.mapping.RoleMapping;
 import kr.me.seesaw.core.domain.role.Role;
 import kr.me.seesaw.core.domain.site.Site;
@@ -41,7 +42,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @Import(TestDataInitializerConfig.class)
-@SpringBootTest(properties = "kr.me.seesaw.content-access-policy-enabled=true")
+@SpringBootTest(properties = {"kr.me.seesaw.content-access-policy-enabled=true",
+        "spring.datasource.url=jdbc:h2:mem:boundarydb;MODE=PostgreSQL;NON_KEYWORDS=COUNT,INTERVAL"})
 @Transactional
 class SiteRoleBoundaryApiTest {
     static final String ORIGIN = "http://localhost:5173";
@@ -152,6 +154,52 @@ class SiteRoleBoundaryApiTest {
         assertThat(allowedWith(managerWeb, delete("/api/categories/{id}", category.getId()))).as("웹 토큰 카테고리 삭제").isFalse();
         assertThat(allowedWith(managerWeb, put("/api/categories/{id}/move", category.getId()))).as("웹 토큰 카테고리 이동").isFalse();
         assertThat(allowedWith(manager, delete("/api/categories/{id}", category.getId()))).as("백오피스 토큰 카테고리 삭제").isTrue();
+    }
+
+    @Test
+    void STAFF는_작성_권한_없는_카테고리에도_작성하고_내용_수정은_작성자만_가능하다() throws Exception {
+        Site a = sites.get("A");
+        Category board = category(a, "운영 게시판"), schedule = category(a, "운영 일정");
+        schedule.setType(CategoryType.SCHEDULE);
+        String others = article(board), othersEvent = event(schedule, "boundary-author");
+        String ownEvent = event(schedule, "boundary-staff");
+        em.flush();
+        em.createNativeQuery("update tb_article set created_by = 'boundary-staff' where id = :id").setParameter("id", others).executeUpdate();
+        String ownArticle = others; String othersArticle = article(board);
+        em.flush(); em.clear();
+        String staffWeb = web("boundary-staff", a, "ROLE_USER", "ROLE_STAFF"), managerWeb = web("boundary-manager", a, "ROLE_USER", "ROLE_MANAGER"), userWeb = web("boundary-user", a, "ROLE_USER");
+
+        // 카테고리에 USER 작성 권한이 없다
+        assertThat(allowedWith(userWeb, articleForm(multipart("/api/articles"), board))).as("USER 글 작성").isFalse();
+        assertThat(allowedWith(staffWeb, articleForm(multipart("/api/articles"), board))).as("STAFF 글 작성").isTrue();
+        assertThat(allowedWith(userWeb, eventForm(multipart("/api/events"), schedule))).as("USER 일정 작성").isFalse();
+        assertThat(allowedWith(staffWeb, eventForm(multipart("/api/events"), schedule))).as("STAFF 일정 작성").isTrue();
+
+        // 내용 수정은 사칭 방지를 위해 작성자 본인만 가능하다
+        assertThat(allowedWith(staffWeb, articleForm(multipart("/api/articles/{id}", othersArticle), board))).as("STAFF 타인 글 수정").isFalse();
+        assertThat(allowedWith(managerWeb, articleForm(multipart("/api/articles/{id}", othersArticle), board))).as("MANAGER 타인 글 수정").isFalse();
+        assertThat(allowedWith(staffWeb, articleForm(multipart("/api/articles/{id}", ownArticle), board))).as("작성자 글 수정").isTrue();
+        assertThat(allowedWith(managerWeb, eventForm(multipart(org.springframework.http.HttpMethod.PUT, "/api/events/{id}", othersEvent), schedule))).as("MANAGER 타인 일정 수정").isFalse();
+        assertThat(allowedWith(staffWeb, eventForm(multipart(org.springframework.http.HttpMethod.PUT, "/api/events/{id}", othersEvent), schedule))).as("STAFF 타인 일정 수정").isFalse();
+        assertThat(allowedWith(staffWeb, eventForm(multipart(org.springframework.http.HttpMethod.PUT, "/api/events/{id}", ownEvent), schedule))).as("작성자 일정 수정").isTrue();
+    }
+
+    private MockHttpServletRequestBuilder articleForm(org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder request, Category category) {
+        return request.param("categoryId", category.getId()).param("type", "HTML").param("fixed", "false").param("title", "제목").param("content", "본문");
+    }
+
+    private MockHttpServletRequestBuilder eventForm(org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder request, Category category) {
+        return request.param("categoryId", category.getId()).param("title", "일정").param("content", "본문")
+                .param("dtStart", "2026-12-10T10:00:00").param("dtEnd", "2026-12-10T11:00:00");
+    }
+
+    private String event(Category category, String author) {
+        Article article = new Article(); article.setCategory(category); article.setTitle("일정"); article.setContent("본문"); article.setExposed(true); em.persist(article);
+        VEvent event = new VEvent(); event.setArticle(article); event.setSummary("일정"); event.setDtStart(java.time.LocalDateTime.now()); event.setDtEnd(java.time.LocalDateTime.now().plusHours(1)); event.setDtStamp(java.time.Instant.now()); em.persist(event); em.flush();
+        for (String table : List.of("tb_article", "tb_event")) {
+            em.createNativeQuery("update " + table + " set created_by = :author where id = :id").setParameter("author", author).setParameter("id", article.getId()).executeUpdate();
+        }
+        return article.getId();
     }
 
     private Category category(Site site, String name) {
