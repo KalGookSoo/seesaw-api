@@ -37,8 +37,9 @@ public class ActivityService {
     public Page<ActivityResponse> find(String siteId, String type, Pageable request) {
         Pageable pageable = PageRequest.of(request.getPageNumber(), Math.min(request.getPageSize(), 50),
                 Sort.by(Sort.Order.desc("createdDate"), Sort.Order.desc("id")));
-        List<String> categories = categoryRepository.findAllBySiteIdAndExposed(siteId, true, Sort.unsorted()).stream()
-                .filter(category -> categoryPermissionEvaluator.hasPermission(category.getId(), BasePermission.READ))
+        var siteCategories = categoryRepository.findAllBySiteIdAndExposed(siteId, true, Sort.unsorted());
+        List<String> categories = siteCategories.stream()
+                .filter(category -> "articles".equals(type) || categoryPermissionEvaluator.hasPermission(category.getId(), BasePermission.READ))
                 .map(Category::getId).toList();
         if (categories.isEmpty()) return new PageImpl<>(List.of(), pageable, 0);
         String username = principalProvider.getAuthentication().getName();

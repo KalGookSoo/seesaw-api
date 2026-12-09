@@ -23,7 +23,7 @@ import static org.mockito.Mockito.*;
 
 class ActivityServiceTest {
     @Test
-    void 읽기_권한이_있는_카테고리의_본인_게시글만_조회한다() {
+    void 읽기_권한이_없는_카테고리도_본인_게시글을_조회한다() {
         ArticleRepository articles = mock(ArticleRepository.class);
         ReplyRepository replies = mock(ReplyRepository.class);
         VoteRepository votes = mock(VoteRepository.class);
@@ -36,7 +36,7 @@ class ActivityServiceTest {
         when(categories.findAllBySiteIdAndExposed("site", true, Sort.unsorted())).thenReturn(List.of(allowed, denied));
         when(permissions.hasPermission("allowed", BasePermission.READ)).thenReturn(true);
         when(principal.getAuthentication()).thenReturn(new UsernamePasswordAuthenticationToken("user", ""));
-        when(articles.findActivity(eq("user"), eq(List.of("allowed")), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(article)));
+        when(articles.findActivity(eq("user"), eq(List.of("allowed", "denied")), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(article)));
         ActivityService service = new ActivityService(articles, replies, votes, categories, permissions, principal);
         var page = service.find("site", "articles", PageRequest.of(0, 100));
         assertThat(page.getContent()).singleElement().satisfies(item -> {
@@ -44,7 +44,8 @@ class ActivityServiceTest {
             assertThat(item.preview()).isEqualTo("본문");
             assertThat(item.categoryName()).isEqualTo("게시판");
         });
-        verify(articles).findActivity(eq("user"), eq(List.of("allowed")), argThat(p -> p.getPageSize() == 50));
+        verify(articles).findActivity(eq("user"), eq(List.of("allowed", "denied")), argThat(p -> p.getPageSize() == 50));
+        verifyNoInteractions(permissions);
     }
 
     @Test
