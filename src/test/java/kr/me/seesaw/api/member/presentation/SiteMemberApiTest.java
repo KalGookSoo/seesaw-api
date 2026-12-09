@@ -2,6 +2,8 @@ package kr.me.seesaw.api.member.presentation;
 
 import jakarta.persistence.EntityManager;
 import kr.me.seesaw.core.domain.mapping.RoleMapping;
+import kr.me.seesaw.core.domain.category.Category;
+import kr.me.seesaw.core.domain.category.CategoryType;
 import kr.me.seesaw.core.domain.role.Role;
 import kr.me.seesaw.core.domain.site.Site;
 import kr.me.seesaw.core.domain.systemadministrator.SystemAdministrator;
@@ -68,6 +70,32 @@ class SiteMemberApiTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.canManageManager").value(true));
         mvc.perform(get("/api/backoffice/members").header("Origin", ORIGIN).header("Authorization", managerToken).param("siteId", site1))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.canManageManager").value(false));
+    }
+
+    @Test void 백오피스_카테고리는_사이트별_관리자만_비노출_항목까지_계층으로_조회한다() throws Exception {
+        Site site = em.find(Site.class, site1);
+        Category parent = new Category();
+        parent.setName("숨긴 그룹"); parent.setType(CategoryType.NONE); parent.setSite(site); parent.setSequence(0); parent.setExposed(false);
+        em.persist(parent);
+        Category child = new Category();
+        child.setName("숨긴 게시판"); child.setType(CategoryType.BOARD); child.setSite(site); child.setParent(parent); child.setSequence(0); child.setExposed(false);
+        em.persist(child); em.flush();
+        String parentId = parent.getId();
+        em.clear();
+
+        for (String token : List.of(managerToken, adminToken)) {
+            mvc.perform(get("/api/backoffice/sites/{siteId}/categories", site1).header("Origin", ORIGIN)
+                            .cookie(new jakarta.servlet.http.Cookie("SEESAW_BACKOFFICE_ACCESS_TOKEN", token.substring(7))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.categories[?(@.id == '" + parentId + "')].children[0].name").value("숨긴 게시판"));
+        }
+        mvc.perform(get("/api/categories/by-site-id/{siteId}", site1).header("Origin", ORIGIN))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.categories[?(@.id == '" + parentId + "')]").isEmpty());
+        mvc.perform(get("/api/backoffice/sites/{siteId}/categories", site2).header("Origin", ORIGIN).header("Authorization", managerToken)).andExpect(status().is4xxClientError());
+        for (String token : List.of(staffToken, userToken, webToken)) {
+            mvc.perform(get("/api/backoffice/sites/{siteId}/categories", site1).header("Origin", ORIGIN).header("Authorization", token)).andExpect(status().is4xxClientError());
+        }
+        mvc.perform(get("/api/backoffice/sites/{siteId}/categories", site1).header("Origin", ORIGIN)).andExpect(status().is4xxClientError());
     }
 
     @Test void 전역_사이트_상세는_백오피스_최고관리자에게만_허용한다() throws Exception {

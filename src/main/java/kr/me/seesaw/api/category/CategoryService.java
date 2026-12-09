@@ -19,6 +19,8 @@ public interface CategoryService {
 
     List<CategoryResponse> getCategoriesBySiteId(String siteId);
 
+    List<CategoryResponse> getAllCategoriesBySiteId(String siteId);
+
     CategoryResponse moveCategory(String id, MoveCategoryRequest command);
 
 }

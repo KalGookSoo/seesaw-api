@@ -111,6 +111,13 @@ public class DefaultCategoryService implements CategoryService {
         return HierarchicalFactory.build(models);
     }
 
+    @Transactional(readOnly = true)
+    @Override
+    public List<CategoryResponse> getAllCategoriesBySiteId(String siteId) {
+        Collection<Category> categories = categoryRepository.findAllBySiteId(siteId, Sort.by(Sort.Direction.ASC, "sequence"));
+        return HierarchicalFactory.build(categories.stream().map(CategoryResponse::new).toList());
+    }
+
     @Override
     public CategoryResponse moveCategory(String id, MoveCategoryRequest command) {
         logger.info("카테고리 이동: id={}, command={}", id, command);
