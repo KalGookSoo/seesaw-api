@@ -118,7 +118,7 @@ public class ArticleApiController {
         return category.isExposed() ? article.getId() : null;
     }
 
-    @PreAuthorize("isAuthenticated() and (@siteAuthorizationService.isOperatorForCategory(#command.categoryId) or @categoryPermissionEvaluator.hasPermission(#command.categoryId, T(org.springframework.security.acls.domain.BasePermission).CREATE))")
+    @PreAuthorize("isAuthenticated() and @categoryCreateAccessService.canCreate(#command.categoryId)")
     @PostMapping
     public ResponseEntity<String> create(@Valid CreateArticleRequest command) throws IOException {
         articleService.create(command);

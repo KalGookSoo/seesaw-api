@@ -3,6 +3,9 @@ package kr.me.seesaw.api.security;
 import jakarta.persistence.EntityManager;
 import kr.me.seesaw.core.domain.article.Article;
 import kr.me.seesaw.core.domain.category.Category;
+import kr.me.seesaw.core.domain.category.CategoryAuthority;
+import kr.me.seesaw.core.domain.category.CategoryAuthorityName;
+import kr.me.seesaw.core.domain.role.RoleName;
 import kr.me.seesaw.core.domain.category.CategoryType;
 import kr.me.seesaw.core.domain.event.VEvent;
 import kr.me.seesaw.core.domain.mapping.RoleMapping;
@@ -35,6 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * 콘텐츠 접근 정책을 켠 상태에서 실제 JWT 인증으로 두 사이트 × 역할의 백오피스 경계를 검증한다(#177).
@@ -182,6 +186,40 @@ class SiteRoleBoundaryApiTest {
         assertThat(allowedWith(managerWeb, eventForm(multipart(org.springframework.http.HttpMethod.PUT, "/api/events/{id}", othersEvent), schedule))).as("MANAGER 타인 일정 수정").isFalse();
         assertThat(allowedWith(staffWeb, eventForm(multipart(org.springframework.http.HttpMethod.PUT, "/api/events/{id}", othersEvent), schedule))).as("STAFF 타인 일정 수정").isFalse();
         assertThat(allowedWith(staffWeb, eventForm(multipart(org.springframework.http.HttpMethod.PUT, "/api/events/{id}", ownEvent), schedule))).as("작성자 일정 수정").isTrue();
+    }
+
+    @Test
+    void 글과_일정_작성은_운영진_또는_카테고리_USER_작성_권한을_따른다() throws Exception {
+        Site a = sites.get("A");
+        Category open = category(a, "작성 허용 게시판"), closed = category(a, "작성 불가 게시판"), schedule = category(a, "작성 허용 일정");
+        schedule.setType(CategoryType.SCHEDULE);
+        em.persist(new CategoryAuthority(open, RoleName.ROLE_USER, CategoryAuthorityName.ARTICLE_CREATE));
+        em.persist(new CategoryAuthority(schedule, RoleName.ROLE_USER, CategoryAuthorityName.ARTICLE_CREATE));
+        em.flush(); em.clear();
+        String userWeb = web("boundary-user", a, "ROLE_USER"), managerWeb = web("boundary-manager", a, "ROLE_USER", "ROLE_MANAGER");
+        String staffWeb = web("boundary-staff", a, "ROLE_USER", "ROLE_STAFF"), otherSiteWeb = web("boundary-multi", sites.get("B"), "ROLE_USER", "ROLE_MANAGER");
+
+        assertThat(allowedWith(userWeb, articleForm(multipart("/api/articles"), open))).as("USER 작성 허용 카테고리").isTrue();
+        assertThat(allowedWith(userWeb, articleForm(multipart("/api/articles"), closed))).as("USER 작성 불가 카테고리").isFalse();
+        assertThat(allowedWith(userWeb, eventForm(multipart("/api/events"), schedule))).as("USER 일정 작성 허용").isTrue();
+        assertThat(allowedWith(managerWeb, articleForm(multipart("/api/articles"), closed))).as("MANAGER 작성").isTrue();
+        assertThat(allowedWith(staffWeb, articleForm(multipart("/api/articles"), closed))).as("STAFF 작성").isTrue();
+        assertThat(allowedWith(null, articleForm(multipart("/api/articles"), open))).as("비로그인 작성").isFalse();
+        assertThat(allowedWith(otherSiteWeb, articleForm(multipart("/api/articles"), open))).as("다른 사이트 토큰 작성").isFalse();
+
+        assertThat(canCreate(userWeb, open)).as("USER 조회: 허용 카테고리").isTrue();
+        assertThat(canCreate(userWeb, closed)).as("USER 조회: 불가 카테고리").isFalse();
+        assertThat(canCreate(staffWeb, closed)).as("STAFF 조회").isTrue();
+        assertThat(canCreate(managerWeb, closed)).as("MANAGER 조회").isTrue();
+        assertThat(canCreate(null, open)).as("비로그인 조회").isFalse();
+        assertThat(canCreate(otherSiteWeb, open)).as("다른 사이트 토큰 조회").isFalse();
+    }
+
+    private boolean canCreate(String authorization, Category category) throws Exception {
+        MockHttpServletRequestBuilder request = get("/api/categories/{id}/capabilities", category.getId()).header("Origin", ORIGIN);
+        if (authorization != null) request.header("Authorization", authorization);
+        String body = mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return com.jayway.jsonpath.JsonPath.<Boolean>read(body, "$.canCreate");
     }
 
     private MockHttpServletRequestBuilder articleForm(org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder request, Category category) {

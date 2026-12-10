@@ -43,7 +43,7 @@ public class EventApiController {
         return ResponseEntity.ok(eventWebService.find(id));
     }
 
-    @PreAuthorize("isAuthenticated() and (@siteAuthorizationService.isOperatorForCategory(#command.categoryId) or @categoryPermissionEvaluator.hasPermission(#command.categoryId, T(org.springframework.security.acls.domain.BasePermission).CREATE))")
+    @PreAuthorize("isAuthenticated() and @categoryCreateAccessService.canCreate(#command.categoryId)")
     @PostMapping
     public ResponseEntity<VEventResponse> create(@Valid CreateEventRequest command) throws IOException {
         return ResponseEntity.ok(eventWebService.create(command));
