@@ -13,6 +13,9 @@ dependencies {
 
     implementation 'org.springframework.cloud:spring-cloud-starter-config'
 
+    // 웹 푸시(VAPID, aes128gcm)
+    implementation 'com.zerodeplibs:zerodep-web-push-java:2.1.5'
+
     // 테스트 의존성 추가
     testImplementation('org.springframework.security:spring-security-test')
 }
