@@ -1,5 +1,6 @@
 package kr.me.seesaw.api.notification.application;
 
+import kr.me.seesaw.api.article.application.ArticleReadAccessService;
 import kr.me.seesaw.api.notification.NotificationApplicationService;
 import kr.me.seesaw.core.domain.article.Article;
 import kr.me.seesaw.core.domain.article.ArticleRepository;
@@ -54,15 +55,20 @@ public class DefaultNotificationApplicationService implements NotificationApplic
 
     private final ApplicationEventPublisher eventPublisher;
 
+    private final ArticleReadAccessService articleReadAccessService;
+
     @Override
     public void createForArticleCreated(String categoryId, String articleId, String title, String content, String actorUsername, String sourceEventId) {
         Category category = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new NoSuchElementException("카테고리를 찾을 수 없습니다: " + categoryId));
+        Article article = articleRepository.findById(articleId)
+                .orElseThrow(() -> new NoSuchElementException("게시글을 찾을 수 없습니다: " + articleId));
         String siteId = category.getSiteId();
         String message = summarize(content);
         for (NotificationSubscription subscription : subscriptionRepository.findAllBySiteIdAndCategoryIdAndEnabledTrue(siteId, categoryId)) {
             User recipient = subscription.getUser();
-            if (isSameUser(recipient, actorUsername)) {
+            // 원본 글을 읽을 수 없는 구독자에게는 제목·요약이 노출되지 않도록 알림을 만들지 않는다.
+            if (isSameUser(recipient, actorUsername) || !articleReadAccessService.canRead(article, recipient)) {
                 continue;
             }
             saveIfAbsent(category.getSite(), recipient, actorUsername, NotificationType.ARTICLE_CREATED,
@@ -79,9 +85,13 @@ public class DefaultNotificationApplicationService implements NotificationApplic
         if (!StringUtils.hasText(recipientUsername) || recipientUsername.equals(actorUsername)) {
             return;
         }
-        User recipient = userRepository.findByUsername(recipientUsername)
-                .orElseThrow(() -> new NoSuchElementException("수신자 계정을 찾을 수 없습니다: " + recipientUsername));
+        // 탈퇴 등으로 계정이 없거나 사이트 회원 자격이 없는 작성자, 글을 읽을 수 없는 작성자에게는 알림을 만들지 않는다.
+        User recipient = userRepository.findByUsername(recipientUsername).orElse(null);
         Category category = article.getCategory();
+        if (recipient == null || !articleReadAccessService.isMemberOfSite(recipient, category.getSiteId())
+                || !articleReadAccessService.canRead(article, recipient)) {
+            return;
+        }
         saveIfAbsent(category.getSite(), recipient, actorUsername, NotificationType.REPLY_CREATED,
                 "내 게시글에 댓글이 등록되었습니다.", summarize(content), NotificationTargetType.REPLY, replyId,
                 articleUrl(articleId, category.getId()) + "#" + replyId, sourceEventId);

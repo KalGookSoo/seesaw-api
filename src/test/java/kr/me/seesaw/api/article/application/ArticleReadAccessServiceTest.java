@@ -4,8 +4,10 @@ import kr.me.seesaw.api.security.SiteAuthorizationService;
 import kr.me.seesaw.core.domain.article.Article;
 import kr.me.seesaw.core.domain.article.ArticleReadPolicy;
 import kr.me.seesaw.core.domain.category.*;
+import kr.me.seesaw.core.domain.mapping.RoleMappingRepository;
 import kr.me.seesaw.core.domain.role.RoleName;
 import kr.me.seesaw.core.domain.site.Site;
+import kr.me.seesaw.core.domain.systemadministrator.SystemAdministratorRepository;
 import kr.me.seesaw.core.support.authentication.PrincipalProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,7 +24,8 @@ class ArticleReadAccessServiceTest {
     private final CategoryAuthorityRepository authorities = mock(CategoryAuthorityRepository.class);
     private final SiteAuthorizationService sites = mock(SiteAuthorizationService.class);
     private final PrincipalProvider principal = mock(PrincipalProvider.class);
-    private final ArticleReadAccessService service = new ArticleReadAccessService(categories, authorities, sites, principal);
+    private final ArticleReadAccessService service = new ArticleReadAccessService(categories, authorities, sites, principal,
+            mock(RoleMappingRepository.class), mock(SystemAdministratorRepository.class));
     private Category category;
 
     @BeforeEach

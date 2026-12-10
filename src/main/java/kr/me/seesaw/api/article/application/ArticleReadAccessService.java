@@ -8,7 +8,12 @@ import kr.me.seesaw.core.domain.category.CategoryAuthority;
 import kr.me.seesaw.core.domain.category.CategoryAuthorityName;
 import kr.me.seesaw.core.domain.category.CategoryAuthorityRepository;
 import kr.me.seesaw.core.domain.category.CategoryRepository;
+import kr.me.seesaw.core.domain.mapping.RoleMapping;
+import kr.me.seesaw.core.domain.mapping.RoleMappingRepository;
+import kr.me.seesaw.core.domain.role.Role;
 import kr.me.seesaw.core.domain.role.RoleName;
+import kr.me.seesaw.core.domain.systemadministrator.SystemAdministratorRepository;
+import kr.me.seesaw.core.domain.user.User;
 import kr.me.seesaw.core.support.authentication.PrincipalProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
@@ -32,6 +37,8 @@ public class ArticleReadAccessService {
     private final CategoryAuthorityRepository authorities;
     private final SiteAuthorizationService sites;
     private final PrincipalProvider principalProvider;
+    private final RoleMappingRepository roleMappings;
+    private final SystemAdministratorRepository systemAdministrators;
 
     public ArticleReadPolicy.Scope scope(String categoryId) {
         Category category = categories.findById(categoryId).orElseThrow(NoSuchElementException::new);
@@ -66,6 +73,35 @@ public class ArticleReadAccessService {
             return sites.isOperatorOfSite(siteId) || (owner && sites.isMemberOfSite(siteId));
         }
         return ArticleReadPolicy.canRead(scope(article.getCategory().getId()), owner);
+    }
+
+    /**
+     * 요청 주체가 아닌 지정 사용자 기준으로 게시글 읽기 가능 여부를 판단한다. 알림 수신자 판단에 사용한다.
+     * 사이트의 MANAGER·STAFF와 시스템 관리자는 운영진, ROLE_USER는 회원으로 본다.
+     */
+    public boolean canRead(Article article, User user) {
+        String siteId = article.getCategory().getSite().getId();
+        List<Role> roles = rolesOf(user, siteId);
+        boolean operator = roles.stream().anyMatch(role -> role.has(RoleName.ROLE_MANAGER) || role.has(RoleName.ROLE_STAFF))
+                || systemAdministrators.existsByUserId(user.getId());
+        boolean member = isMemberOfSite(user, siteId);
+        boolean owner = Objects.equals(article.getCreatedBy(), user.getUsername());
+        if (!article.isExposed()) {
+            return operator || (owner && member);
+        }
+        return ArticleReadPolicy.canRead(scope(article.getCategory(), operator, member), owner);
+    }
+
+    /** 지정 사용자가 사이트의 회원(ROLE_USER) 자격을 가졌는지 판단한다. */
+    public boolean isMemberOfSite(User user, String siteId) {
+        return rolesOf(user, siteId).stream().anyMatch(role -> role.has(RoleName.ROLE_USER));
+    }
+
+    private List<Role> rolesOf(User user, String siteId) {
+        return roleMappings.findAllByUserIdAndSiteId(user.getId(), siteId).stream()
+                .map(RoleMapping::getRole)
+                .filter(Objects::nonNull)
+                .toList();
     }
 
     /** 인증된 사용자명을 반환하고 비로그인이면 null을 반환한다. */
