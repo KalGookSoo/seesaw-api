@@ -480,7 +480,7 @@ public class DefaultArticleService implements ArticleService, ArticleQueryServic
     @Override
     public ArticleResponse getNextArticle(SearchArticlesRequest search, LocalDateTime createdDate) {
         logger.debug("다음 게시글 조회: createdDate={}, search={}", createdDate, search);
-        return findFirstNext(search, createdDate, Sort.Direction.DESC.name()).map(ArticleResponse::new).orElse(null);
+        return findFirstNext(search, createdDate, Sort.Direction.ASC.name()).map(ArticleResponse::new).orElse(null);
     }
 
     @Override
