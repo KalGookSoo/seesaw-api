@@ -9,7 +9,6 @@ import kr.me.seesaw.framework.web.filter.BackofficeOriginFilter;
 import kr.me.seesaw.api.sign.application.BackofficePasswordService;
 import kr.me.seesaw.api.sign.application.WebTokenMembershipService;
 import kr.me.seesaw.api.security.application.SystemAdministratorService;
-import kr.me.seesaw.api.role.RoleService;
 import kr.me.seesaw.core.support.audit.IpAddressExtractor;
 import kr.me.seesaw.core.support.audit.ServletIpAddressExtractor;
 import kr.me.seesaw.core.support.authentication.PrincipalProvider;
