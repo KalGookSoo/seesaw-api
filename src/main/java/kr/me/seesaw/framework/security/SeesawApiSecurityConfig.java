@@ -80,7 +80,7 @@ public class SeesawApiSecurityConfig {
 
     @Bean
     public JwtAuthenticationFilter jwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, RequestMappingHandlerMapping requestMappingHandlerMapping, ObjectMapper objectMapper, SystemAdministratorService systemAdministratorService, BackofficePasswordService backofficePasswordService, WebTokenMembershipService webTokenMembershipService) {
-        return new JwtAuthenticationFilter(jwtTokenProvider, requestMappingHandlerMapping, objectMapper, systemAdministratorService, backofficePasswordService, webTokenMembershipService, seesawApiProperties);
+        return new JwtAuthenticationFilter(jwtTokenProvider, requestMappingHandlerMapping, objectMapper, systemAdministratorService, backofficePasswordService, webTokenMembershipService);
     }
 
     @Bean

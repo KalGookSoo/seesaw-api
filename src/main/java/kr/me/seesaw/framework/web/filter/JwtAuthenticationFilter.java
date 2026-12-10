@@ -10,7 +10,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import kr.me.seesaw.framework.security.JwtTokenProvider;
 import kr.me.seesaw.framework.security.ResolveOptionalJwt;
-import kr.me.seesaw.framework.context.properties.SeesawApiProperties;
 import kr.me.seesaw.api.security.application.SystemAdministratorService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -61,7 +60,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final BackofficePasswordService backofficePasswordService;
 
     private final WebTokenMembershipService webTokenMembershipService;
-    private final SeesawApiProperties seesawApiProperties;
 
     @Override
     protected void doFilterInternal(
@@ -155,7 +153,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Method method = handlerMethod.getMethod();
                 boolean hasPreAuthorize = method.isAnnotationPresent(PreAuthorize.class);
                 boolean hasSecured = method.isAnnotationPresent(Secured.class);
-                if (seesawApiProperties.isContentAccessPolicyEnabled() && method.isAnnotationPresent(ResolveOptionalJwt.class)) return false;
+                if (method.isAnnotationPresent(ResolveOptionalJwt.class)) return false;
                 return !(hasPreAuthorize || hasSecured);
             }
         } catch (Exception e) {

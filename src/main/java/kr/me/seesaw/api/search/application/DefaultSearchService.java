@@ -8,11 +8,9 @@ import kr.me.seesaw.api.search.dto.SearchResultMeta;
 import kr.me.seesaw.core.domain.article.Article;
 import kr.me.seesaw.core.domain.article.ArticleQueryRepository;
 import kr.me.seesaw.core.domain.article.ArticleReadPolicy;
-import kr.me.seesaw.core.domain.article.ArticleRepository;
 import kr.me.seesaw.core.domain.category.Category;
 import kr.me.seesaw.core.domain.category.CategoryRepository;
 import kr.me.seesaw.core.domain.site.SiteRepository;
-import kr.me.seesaw.framework.context.properties.SeesawApiProperties;
 import lombok.RequiredArgsConstructor;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Entities;
@@ -30,11 +28,9 @@ public class DefaultSearchService implements SearchService {
     private static final int PREVIEW_LENGTH = 160;
 
     private final CategoryRepository categoryRepository;
-    private final ArticleRepository articleRepository;
     private final SiteRepository siteRepository;
     private final ArticleQueryRepository articleQueryRepository;
     private final ArticleReadAccessService articleReadAccessService;
-    private final SeesawApiProperties seesawApiProperties;
 
     @Transactional(readOnly = true)
     @Override
@@ -45,20 +41,13 @@ public class DefaultSearchService implements SearchService {
         PageRequest pageRequest = PageRequest.of(page, limit + 1);
 
         List<Category> categoryResults = categoryRepository.search(siteId, normalizedKeyword, pageRequest);
-        List<Article> articleResults;
-        long articleTotalCount;
-        if (seesawApiProperties.isContentAccessPolicyEnabled()) {
-            Map<ArticleReadPolicy.Scope, List<String>> scopes = articleReadAccessService.scopesOfSite(siteId);
-            List<String> readable = scopes.get(ArticleReadPolicy.Scope.ALL);
-            List<String> own = scopes.get(ArticleReadPolicy.Scope.OWN);
-            String username = articleReadAccessService.currentUsername();
-            articleResults = articleQueryRepository.searchSiteVisible(siteId, normalizedKeyword, readable, own, username,
-                    (int) pageRequest.getOffset(), pageRequest.getPageSize());
-            articleTotalCount = articleQueryRepository.countSiteVisible(siteId, normalizedKeyword, readable, own, username);
-        } else {
-            articleResults = articleRepository.search(siteId, normalizedKeyword, pageRequest);
-            articleTotalCount = articleRepository.countSearch(siteId, normalizedKeyword);
-        }
+        Map<ArticleReadPolicy.Scope, List<String>> scopes = articleReadAccessService.scopesOfSite(siteId);
+        List<String> readable = scopes.get(ArticleReadPolicy.Scope.ALL);
+        List<String> own = scopes.get(ArticleReadPolicy.Scope.OWN);
+        String username = articleReadAccessService.currentUsername();
+        List<Article> articleResults = articleQueryRepository.searchSiteVisible(siteId, normalizedKeyword, readable, own, username,
+                (int) pageRequest.getOffset(), pageRequest.getPageSize());
+        long articleTotalCount = articleQueryRepository.countSiteVisible(siteId, normalizedKeyword, readable, own, username);
         long categoryTotalCount = categoryRepository.countSearch(siteId, normalizedKeyword);
         boolean categoryHasMore = categoryResults.size() > limit;
         boolean articleHasMore = articleResults.size() > limit;

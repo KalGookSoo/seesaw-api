@@ -8,7 +8,6 @@ import kr.me.seesaw.api.article.ArticleService;
 import kr.me.seesaw.api.article.application.ContentReadGuard;
 import kr.me.seesaw.framework.security.ResolveOptionalJwt;
 import kr.me.seesaw.api.article.dto.*;
-import kr.me.seesaw.api.category.CategoryNotExposedException;
 import kr.me.seesaw.api.category.CategoryService;
 import kr.me.seesaw.api.security.SiteAuthorizationService;
 import kr.me.seesaw.api.category.dto.CategoryResponse;
@@ -83,11 +82,7 @@ public class ArticleApiController {
     ) {
         ArticleResponse articleSummary = articleContext.find(id);
         CategoryResponse articleCategory = categoryService.getCategoryById(articleSummary.getCategoryId());
-        if (contentReadGuard.isEnabled()) {
-            contentReadGuard.requireArticle(id);
-        } else if (!articleCategory.isExposed()) {
-            throw new CategoryNotExposedException(articleCategory.getId());
-        }
+        contentReadGuard.requireArticle(id);
 
         ArticleResponse article = articleContext.getArticleAggregation(id);
         SearchArticlesRequest search = request.toSearchArticlesRequest();
@@ -108,14 +103,7 @@ public class ArticleApiController {
     }
 
     private String getExposedArticleId(ArticleResponse article) {
-        if (article == null) {
-            return null;
-        }
-        if (contentReadGuard.isEnabled()) {
-            return article.getId();
-        }
-        CategoryResponse category = categoryService.getCategoryById(article.getCategoryId());
-        return category.isExposed() ? article.getId() : null;
+        return article == null ? null : article.getId();
     }
 
     @PreAuthorize("isAuthenticated() and @categoryCreateAccessService.canCreate(#command.categoryId)")

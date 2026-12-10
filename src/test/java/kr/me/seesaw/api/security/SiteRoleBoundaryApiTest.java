@@ -46,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @Import(TestDataInitializerConfig.class)
-@SpringBootTest(properties = {"kr.me.seesaw.content-access-policy-enabled=true",
+@SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:boundarydb;MODE=PostgreSQL;NON_KEYWORDS=COUNT,INTERVAL"})
 @Transactional
 class SiteRoleBoundaryApiTest {

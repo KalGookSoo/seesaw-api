@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @Import(TestDataInitializerConfig.class)
-@SpringBootTest(properties = "kr.me.seesaw.content-access-policy-enabled=true")
+@SpringBootTest
 @Transactional
 class ContentScopeApiTest {
     @Autowired MockMvc mvc;

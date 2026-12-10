@@ -42,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Import(TestDataInitializerConfig.class)
 // tb_event의 count·interval 컬럼이 H2 예약어라 이 테스트에서만 예약어 처리를 해제한다.
-@SpringBootTest(properties = {"kr.me.seesaw.content-access-policy-enabled=true",
+@SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:eventdb;MODE=PostgreSQL;NON_KEYWORDS=COUNT,INTERVAL"})
 @Transactional
 class EventReadApiTest {
