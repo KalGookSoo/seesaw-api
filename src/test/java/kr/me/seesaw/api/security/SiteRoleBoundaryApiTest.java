@@ -215,6 +215,40 @@ class SiteRoleBoundaryApiTest {
         assertThat(canCreate(otherSiteWeb, open)).as("다른 사이트 토큰 조회").isFalse();
     }
 
+    @Test
+    void 웹_토큰의_시스템_관리자는_토큰_사이트의_운영진으로_판정하고_내용_수정은_작성자만_가능하다() throws Exception {
+        Site a = sites.get("A"), b = sites.get("B");
+        // 네이버 로그인처럼 웹 토큰을 발급받은 사이트에는 일반 회원으로만 매핑된다
+        map(em.find(User.class, users.get("boundary-admin").getId()), em.find(Site.class, a.getId()), role("ROLE_USER"));
+        Category hidden = category(a, "1:1 문의"), target = category(a, "이동 대상");
+        hidden.setExposed(false);
+        String readable = article(hidden), deletable = article(hidden), movable = article(hidden), editable = article(hidden);
+        em.flush(); em.clear();
+        String adminWeb = web("boundary-admin", a, "ROLE_USER"), userWeb = web("boundary-user", a, "ROLE_USER");
+
+        assertThat(listedCount(adminWeb, hidden)).as("시스템 관리자 비공개 카테고리 목록").isEqualTo(4);
+        assertThat(listedCount(userWeb, hidden)).as("USER 비공개 카테고리 목록").isZero();
+        assertThat(allowedWith(adminWeb, get("/api/articles/{id}", readable))).as("시스템 관리자 비공개 글 상세").isTrue();
+        assertThat(allowedWith(userWeb, get("/api/articles/{id}", readable))).as("USER 비공개 글 상세").isFalse();
+
+        assertThat(canCreate(adminWeb, hidden)).as("시스템 관리자 작성 가능 조회").isTrue();
+        assertThat(allowedWith(adminWeb, articleForm(multipart("/api/articles"), hidden))).as("시스템 관리자 글 작성").isTrue();
+
+        assertThat(allowedWith(adminWeb, delete("/api/articles/{id}", deletable))).as("시스템 관리자 타인 글 삭제").isTrue();
+        assertThat(allowedWith(adminWeb, put("/api/articles/{id}/move", movable).param("categoryId", target.getId()))).as("시스템 관리자 타인 글 이동").isTrue();
+        assertThat(allowedWith(adminWeb, articleForm(multipart("/api/articles/{id}", editable), hidden))).as("시스템 관리자 타인 글 내용 수정").isFalse();
+
+        // 웹 토큰은 발급된 사이트에만 쓰이고, 회원이 아닌 사이트 토큰은 인증 단계에서 거부된다
+        assertThat(allowedWith(web("boundary-admin", b, "ROLE_USER"), delete("/api/articles/{id}", editable))).as("회원이 아닌 사이트의 웹 토큰").isFalse();
+    }
+
+    private int listedCount(String authorization, Category category) throws Exception {
+        MockHttpServletRequestBuilder request = get("/api/articles").param("categoryId", category.getId()).header("Origin", ORIGIN);
+        if (authorization != null) request.header("Authorization", authorization);
+        String body = mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return com.jayway.jsonpath.JsonPath.<List<?>>read(body, "$.content").size();
+    }
+
     private boolean canCreate(String authorization, Category category) throws Exception {
         MockHttpServletRequestBuilder request = get("/api/categories/{id}/capabilities", category.getId()).header("Origin", ORIGIN);
         if (authorization != null) request.header("Authorization", authorization);

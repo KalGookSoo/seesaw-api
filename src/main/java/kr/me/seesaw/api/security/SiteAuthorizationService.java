@@ -64,8 +64,12 @@ public class SiteAuthorizationService {
         return hasRoleForSite(siteId, List.of(RoleName.ROLE_USER));
     }
 
+    /**
+     * 사이트의 MANAGER·STAFF와 시스템 관리자를 운영진으로 판정한다.
+     * 웹 토큰에는 ROLE_ADMIN이 담기지 않으므로, 웹 토큰의 시스템 관리자는 토큰에 묶인 사이트의 운영진으로 본다.
+     */
     public boolean isOperatorOfSite(String siteId) {
-        return hasRoleForSite(siteId, List.of(RoleName.ROLE_MANAGER, RoleName.ROLE_STAFF));
+        return hasRoleForSite(siteId, List.of(RoleName.ROLE_MANAGER, RoleName.ROLE_STAFF), true);
     }
 
     public boolean hasManagerRoleForCategory(String categoryId) {
@@ -160,6 +164,10 @@ public class SiteAuthorizationService {
     }
 
     private boolean hasRoleForSite(String siteId, Collection<RoleName> roleNames) {
+        return hasRoleForSite(siteId, roleNames, false);
+    }
+
+    private boolean hasRoleForSite(String siteId, Collection<RoleName> roleNames, boolean webSystemAdministratorAllowed) {
         if (siteId == null || siteRepository.findById(siteId).isEmpty()) {
             return false;
         }
@@ -180,8 +188,10 @@ public class SiteAuthorizationService {
             return false;
         }
 
-        if (!webToken && authentication.getAuthorities().stream().anyMatch(authority -> RoleName.ROLE_ADMIN.name().equals(authority.getAuthority()))
-                && systemAdministratorRepository.existsByUserId(user.getId())) {
+        boolean systemAdministratorClaimed = webToken
+                ? webSystemAdministratorAllowed
+                : authentication.getAuthorities().stream().anyMatch(authority -> RoleName.ROLE_ADMIN.name().equals(authority.getAuthority()));
+        if (systemAdministratorClaimed && systemAdministratorRepository.existsByUserId(user.getId())) {
             return true;
         }
 
