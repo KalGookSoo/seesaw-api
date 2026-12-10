@@ -11,6 +11,9 @@ import kr.me.seesaw.core.domain.category.Category;
 import kr.me.seesaw.core.domain.site.Site;
 import kr.me.seesaw.api.category.dto.CategoryResponse;
 import kr.me.seesaw.core.domain.category.CategoryRepository;
+import kr.me.seesaw.core.domain.category.CategoryType;
+import kr.me.seesaw.core.domain.staticpage.StaticPage;
+import kr.me.seesaw.core.domain.staticpage.StaticPageRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,6 +33,8 @@ public class DefaultCategoryService implements CategoryService {
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     private final CategoryRepository categoryRepository;
+
+    private final StaticPageRepository staticPageRepository;
 
     @Override
     public CategoryResponse createCategory(CreateCategoryRequest command) {
@@ -64,10 +69,31 @@ public class DefaultCategoryService implements CategoryService {
                     .filter(parent -> siteId.equals(parent.getSite().getId()))
                     .orElseThrow(() -> new NoSuchElementException("해당 사이트의 부모 카테고리를 찾을 수 없습니다."));
         }
-        return createCategory(CreateCategoryRequest.builder()
+        String staticPageId = resolveStaticPageId(siteId, command.type(), command.staticPageId());
+        CategoryResponse created = createCategory(CreateCategoryRequest.builder()
                 .siteId(siteId).parentId(command.parentId()).name(command.name()).description(command.description())
                 .type(command.type()).siteExposed(command.siteExposed()).siteExposedOrder(command.siteExposedOrder())
                 .exposed(command.exposed()).sequence(command.sequence()).build());
+        if (staticPageId == null) {
+            return created;
+        }
+        Category category = categoryRepository.findById(created.getId()).orElseThrow();
+        category.setStaticPageId(staticPageId);
+        categoryRepository.flush();
+        return new CategoryResponse(category);
+    }
+
+    /**
+     * STATIC_CONTENT 카테고리에만 같은 사이트의 정적 페이지를 연결한다. 다른 유형은 연결을 해제한다.
+     */
+    private String resolveStaticPageId(String siteId, CategoryType type, String staticPageId) {
+        if (type != CategoryType.STATIC_CONTENT || staticPageId == null) {
+            return null;
+        }
+        return staticPageRepository.findById(staticPageId)
+                .filter(page -> page.belongsTo(siteId))
+                .map(StaticPage::getId)
+                .orElseThrow(() -> new NoSuchElementException("해당 사이트의 정적 페이지를 찾을 수 없습니다."));
     }
 
     @Transactional(readOnly = true)
@@ -121,6 +147,7 @@ public class DefaultCategoryService implements CategoryService {
         category.setSiteExposedOrder(command.siteExposedOrder());
         category.setExposed(command.exposed());
         category.setSequence(command.sequence());
+        category.setStaticPageId(resolveStaticPageId(siteId, command.type(), command.staticPageId()));
         categoryRepository.flush();
         return new CategoryResponse(category);
     }

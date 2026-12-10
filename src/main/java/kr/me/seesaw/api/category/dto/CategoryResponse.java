@@ -48,6 +48,9 @@ public final class CategoryResponse extends AbstractHierarchicalResponse<Categor
     @Schema(description = "사이트 식별자(UUID)", example = "8f14e45f-ea9d-4b1c-a3a4-12c4b2a9c001")
     private String siteId;
 
+    @Schema(description = "연결 정적 페이지 식별자(STATIC_CONTENT 카테고리 전용)")
+    private String staticPageId;
+
     @JsonManagedReference
     private List<ArticleResponse> recentArticles = new ArrayList<>();
 
@@ -62,6 +65,7 @@ public final class CategoryResponse extends AbstractHierarchicalResponse<Categor
         exposed = category.isExposed();
         sequence = category.getSequence();
         siteId = category.getSite().getId();
+        staticPageId = category.getStaticPageId();
     }
 
     @Override

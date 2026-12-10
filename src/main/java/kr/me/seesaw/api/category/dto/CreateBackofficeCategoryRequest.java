@@ -20,5 +20,7 @@ public record CreateBackofficeCategoryRequest(
         @NotNull @Min(0) Integer siteExposedOrder,
         @NotNull Boolean exposed,
         @NotNull @Min(0) Integer sequence,
+        @Schema(description = "연결 정적 페이지 식별자. STATIC_CONTENT 카테고리만 저장한다")
+        @Pattern(regexp = PatternMatcher.UUID_V4) String staticPageId,
         @Pattern(regexp = PatternMatcher.UUID_V4) String parentId
 ) {}

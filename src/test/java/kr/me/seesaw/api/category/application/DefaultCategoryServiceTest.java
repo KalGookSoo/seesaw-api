@@ -1,5 +1,12 @@
 package kr.me.seesaw.api.category.application;
 
+import kr.me.seesaw.api.category.dto.CreateBackofficeCategoryRequest;
+import kr.me.seesaw.api.category.dto.UpdateBackofficeCategoryRequest;
+import kr.me.seesaw.core.domain.category.CategoryType;
+import kr.me.seesaw.core.domain.staticpage.StaticPage;
+import java.util.NoSuchElementException;
+import kr.me.seesaw.core.domain.staticpage.StaticPageRepository;
+import kr.me.seesaw.core.domain.staticpage.persistence.StaticPageRepositoryImpl;
 import kr.me.seesaw.api.category.CategoryService;
 import kr.me.seesaw.api.category.dto.CategoryResponse;
 import kr.me.seesaw.api.category.dto.CreateCategoryRequest;
@@ -32,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @ActiveProfiles({"test"})
 @DataJpaTest
-@Import({TestDataInitializerConfig.class, CategoryRepositoryImpl.class, SiteRepositoryImpl.class})
+@Import({TestDataInitializerConfig.class, CategoryRepositoryImpl.class, SiteRepositoryImpl.class, StaticPageRepositoryImpl.class})
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
 class DefaultCategoryServiceTest {
 
@@ -42,21 +49,24 @@ class DefaultCategoryServiceTest {
 
     private final SiteRepository siteRepository;
 
+    private final StaticPageRepository staticPageRepository;
+
     private CategoryService categoryService;
 
     private String siteId1;
 
     private String siteId2;
 
-    public DefaultCategoryServiceTest(TestEntityManager entityManager, CategoryRepository categoryRepository, SiteRepository siteRepository) {
+    public DefaultCategoryServiceTest(TestEntityManager entityManager, CategoryRepository categoryRepository, SiteRepository siteRepository, StaticPageRepository staticPageRepository) {
         this.entityManager = entityManager;
+        this.staticPageRepository = staticPageRepository;
         this.categoryRepository = categoryRepository;
         this.siteRepository = siteRepository;
     }
 
     @BeforeEach
     void setup() {
-        categoryService = new DefaultCategoryService(categoryRepository);
+        categoryService = new DefaultCategoryService(categoryRepository, staticPageRepository);
 
         // 테스트 데이터 시더(@Import)로 생성된 사이트를 조회하여 사용
         Site s1 = siteRepository.findByDomainName("test1.local").orElseThrow();
@@ -81,6 +91,30 @@ class DefaultCategoryServiceTest {
         assertNotNull(model.getId());
         assertEquals("공지", model.getName());
         assertEquals(siteId1, model.getSiteId());
+    }
+
+    @Test
+    @DisplayName("STATIC_CONTENT 카테고리는 같은 사이트의 정적 페이지만 연결하고, 다른 유형으로 바꾸면 연결을 해제합니다.")
+    void linkStaticPageOnlyForStaticContentOfSameSite() {
+        // given
+        StaticPage page = staticPageRepository.save(StaticPage.create(siteRepository.findById(siteId1).orElseThrow(), "about", "소개", "{\"type\":\"doc\"}"));
+        StaticPage otherSitePage = staticPageRepository.save(StaticPage.create(siteRepository.findById(siteId2).orElseThrow(), "about", "소개", "{\"type\":\"doc\"}"));
+        entityManager.flush();
+
+        // when
+        CategoryResponse created = categoryService.createBackofficeCategory(siteId1, CreateBackofficeCategoryRequest.builder()
+                .name("소개").type(CategoryType.STATIC_CONTENT).siteExposed(false).siteExposedOrder(0).exposed(true).sequence(0)
+                .staticPageId(page.getId()).build());
+
+        // then
+        assertEquals(page.getId(), created.getStaticPageId());
+        assertThrows(NoSuchElementException.class, () -> categoryService.updateBackofficeCategory(siteId1, created.getId(), UpdateBackofficeCategoryRequest.builder()
+                .name("소개").type(CategoryType.STATIC_CONTENT).siteExposed(false).siteExposedOrder(0).exposed(true).sequence(0)
+                .staticPageId(otherSitePage.getId()).build()));
+        CategoryResponse board = categoryService.updateBackofficeCategory(siteId1, created.getId(), UpdateBackofficeCategoryRequest.builder()
+                .name("소개").type(CategoryType.BOARD).siteExposed(false).siteExposedOrder(0).exposed(true).sequence(0)
+                .staticPageId(page.getId()).build());
+        assertNull(board.getStaticPageId());
     }
 
     @Test
