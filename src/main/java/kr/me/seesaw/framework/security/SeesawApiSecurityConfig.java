@@ -21,7 +21,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
-import org.springframework.security.access.PermissionEvaluator;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -48,11 +47,6 @@ import java.util.List;
 public class SeesawApiSecurityConfig {
 
     private final SeesawApiProperties seesawApiProperties;
-
-    @Bean
-    public PermissionEvaluator seesawPermissionEvaluator(RoleService roleService) {
-        return new SeesawPermissionEvaluator(roleService);
-    }
 
     @Bean
     public JwtTokenProvider jwtTokenProvider(@Value("${jwt.secret.key}") String secretKey) {

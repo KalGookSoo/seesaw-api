@@ -5,7 +5,6 @@ import jakarta.transaction.Transactional;
 import kr.me.seesaw.core.domain.article.Article;
 import kr.me.seesaw.core.domain.category.Category;
 import kr.me.seesaw.core.domain.mapping.RoleMapping;
-import kr.me.seesaw.core.domain.permission.Permission;
 import kr.me.seesaw.core.domain.reply.Reply;
 import kr.me.seesaw.core.domain.role.Role;
 import kr.me.seesaw.core.domain.site.Site;
@@ -23,7 +22,6 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Profile;
-import org.springframework.security.acls.domain.BasePermission;
 
 /**
  * 테스트 전용 데이터 초기화 구성 클래스.
@@ -90,11 +88,6 @@ public class TestDataInitializerConfig {
                 Category catFree = getOrCreateCategory(entityManager, site1.getId(), "자유", "자유 카테고리", 1, 1);
                 // site2에도 하나 생성
                 Category catIntro = getOrCreateCategory(entityManager, site2.getId(), "소개", "소개 카테고리", 0, 0);
-
-                // 5) 권한(Permission) - targetId를 category.id에 맞춤
-                createPermissionIfNeeded(entityManager, catNotice.getId(), roleAdmin.getId(), BasePermission.READ.getMask() + BasePermission.WRITE.getMask() + BasePermission.CREATE.getMask() + BasePermission.DELETE.getMask());
-                createPermissionIfNeeded(entityManager, catNotice.getId(), roleManager.getId(), BasePermission.READ.getMask() + BasePermission.WRITE.getMask() + BasePermission.CREATE.getMask());
-                createPermissionIfNeeded(entityManager, catFree.getId(), roleUser.getId(), BasePermission.READ.getMask() + BasePermission.WRITE.getMask());
 
                 // 6) 게시글
                 Article a1 = getOrCreateArticle(entityManager, catNotice.getId(), admin.getUsername(), "첫 번째 공지", "공지 본문입니다.");
@@ -222,21 +215,6 @@ public class TestDataInitializerConfig {
                     entityManager.persist(category);
                     return category;
                 });
-    }
-
-    private void createPermissionIfNeeded(EntityManager entityManager, String targetId, String roleId, int mask) {
-        Long count = entityManager.createQuery("select count(p) from Permission p where p.targetId = :targetId and p.roleId = :roleId", Long.class)
-                .setParameter("targetId", targetId)
-                .setParameter("roleId", roleId)
-                .getSingleResult();
-
-        if (count == 0) {
-            Permission permission = new Permission();
-            permission.setTargetId(targetId);
-            permission.setRoleId(roleId);
-            permission.setMask(mask);
-            entityManager.persist(permission);
-        }
     }
 
     private Article getOrCreateArticle(EntityManager entityManager, String categoryId, String createdBy, String title, String content) {
