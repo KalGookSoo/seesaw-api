@@ -15,12 +15,14 @@ import kr.me.seesaw.core.domain.notification.NotificationType;
 import kr.me.seesaw.core.domain.mapping.RoleMapping;
 import kr.me.seesaw.core.domain.mapping.RoleMappingRepository;
 import kr.me.seesaw.core.domain.role.RoleName;
+import kr.me.seesaw.core.domain.reply.Reply;
 import kr.me.seesaw.core.domain.reply.ReplyRepository;
 import kr.me.seesaw.core.domain.site.Site;
 import kr.me.seesaw.core.domain.site.SiteRepository;
 import kr.me.seesaw.core.domain.user.User;
 import kr.me.seesaw.core.domain.user.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.jsoup.Jsoup;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -95,6 +97,39 @@ public class DefaultNotificationApplicationService implements NotificationApplic
         saveIfAbsent(category.getSite(), recipient, actorUsername, NotificationType.REPLY_CREATED,
                 "내 게시글에 댓글이 등록되었습니다.", summarize(content), NotificationTargetType.REPLY, replyId,
                 articleUrl(articleId, category.getId()) + "#" + replyId, sourceEventId);
+    }
+
+    @Override
+    public void createForLiked(String referenceId, String actorUsername) {
+        Reply reply = replyRepository.findById(referenceId).orElse(null);
+        Article article = reply != null ? reply.getArticle() : articleRepository.findById(referenceId).orElse(null);
+        if (article == null) {
+            return;
+        }
+        String recipientUsername = reply != null ? reply.getCreatedBy() : article.getCreatedBy();
+        if (!StringUtils.hasText(recipientUsername) || recipientUsername.equals(actorUsername)) {
+            return;
+        }
+        User recipient = userRepository.findByUsername(recipientUsername).orElse(null);
+        User actor = userRepository.findByUsername(actorUsername).orElse(null);
+        Category category = article.getCategory();
+        // 탈퇴·비회원 작성자, 원본 글을 읽을 수 없는 작성자에게는 알림을 만들지 않는다.
+        if (recipient == null || actor == null || !articleReadAccessService.isMemberOfSite(recipient, category.getSiteId())
+                || !articleReadAccessService.canRead(article, recipient)) {
+            return;
+        }
+        // 좋아요를 취소했다가 다시 눌러도 같은 원천 이벤트로 보아 한 번만 알린다.
+        String sourceEventId = "liked:%s:%s".formatted(referenceId, actor.getId());
+        String url = articleUrl(article.getId(), category.getId());
+        if (reply != null) {
+            saveIfAbsent(category.getSite(), recipient, actorUsername, NotificationType.LIKED,
+                    "내 댓글에 좋아요가 눌렸습니다.", summarize(Jsoup.parse(reply.getContent()).text()),
+                    NotificationTargetType.REPLY, reply.getId(), url + "#" + reply.getId(), sourceEventId);
+        } else {
+            saveIfAbsent(category.getSite(), recipient, actorUsername, NotificationType.LIKED,
+                    "내 게시글에 좋아요가 눌렸습니다.", summarize(article.getTitle()),
+                    NotificationTargetType.ARTICLE, article.getId(), url, sourceEventId);
+        }
     }
 
     @Override

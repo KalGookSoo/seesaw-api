@@ -4,12 +4,14 @@ import java.util.NoSuchElementException;
 
 import kr.me.seesaw.api.vote.VoteService;
 import kr.me.seesaw.api.vote.dto.VoteSummaryResponse;
+import kr.me.seesaw.api.vote.event.VoteCreatedEvent;
 import kr.me.seesaw.core.domain.article.ArticleRepository;
 import kr.me.seesaw.core.domain.reply.ReplyRepository;
 import kr.me.seesaw.core.domain.vote.Vote;
 import kr.me.seesaw.core.domain.vote.VoteRepository;
 import kr.me.seesaw.core.support.authentication.PrincipalProvider;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +29,8 @@ public class DefaultVoteService implements VoteService {
 
     private final ReplyRepository replyRepository;
 
+    private final ApplicationEventPublisher eventPublisher;
+
     @Transactional(readOnly = true)
     @Override
     public VoteSummaryResponse getSummary(String referenceId) {
@@ -42,16 +46,18 @@ public class DefaultVoteService implements VoteService {
     public VoteSummaryResponse like(String referenceId) {
         validateReference(referenceId);
         String username = requireAuthenticatedUsername();
-        voteRepository.findByCreatedByAndReferenceId(username, referenceId).ifPresentOrElse(
-                vote -> vote.setApproved(true),
-                () -> {
-                    Vote vote = new Vote();
-                    vote.setCreatedBy(username);
-                    vote.setReferenceId(referenceId);
-                    vote.setApproved(true);
-                    voteRepository.save(vote);
-                }
-        );
+        Vote vote = voteRepository.findByCreatedByAndReferenceId(username, referenceId).orElse(null);
+        if (vote == null) {
+            vote = new Vote();
+            vote.setCreatedBy(username);
+            vote.setReferenceId(referenceId);
+            vote.setApproved(true);
+            voteRepository.save(vote);
+            eventPublisher.publishEvent(new VoteCreatedEvent(referenceId, username));
+        } else if (!vote.isApproved()) {
+            vote.setApproved(true);
+            eventPublisher.publishEvent(new VoteCreatedEvent(referenceId, username));
+        }
         return toSummary(referenceId, true);
     }
 
