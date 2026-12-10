@@ -2,6 +2,8 @@ package kr.me.seesaw.framework.web;
 
 import kr.me.seesaw.api.site.SiteNotEmptyException;
 import kr.me.seesaw.api.media.InvalidMediaException;
+import kr.me.seesaw.api.staticpage.InvalidStaticPageContentException;
+import kr.me.seesaw.api.staticpage.StaticPageSlugDuplicatedException;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.ConstraintViolationException;
@@ -85,6 +87,22 @@ public class SeesawApiControllerAdvice extends ResponseEntityExceptionHandler {
         logger.warn(ex.getMessage());
         String message = messageSource.getMessage("error.site.not.empty");
         return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("message", message));
+    }
+
+    @ExceptionHandler(StaticPageSlugDuplicatedException.class)
+    public ResponseEntity<Map<String, String>> handleStaticPageSlugDuplicatedException(StaticPageSlugDuplicatedException ex) {
+        logger.warn(ex.getMessage());
+        String message = messageSource.getMessage("error.staticpage.slug.duplicated");
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("message", message));
+    }
+
+    @ExceptionHandler(InvalidStaticPageContentException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidStaticPageContentException(InvalidStaticPageContentException ex) {
+        logger.warn(ex.getMessage());
+        String message = messageSource.getMessage("error.staticpage.content.invalid");
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(Map.of("message", message));
     }
 
