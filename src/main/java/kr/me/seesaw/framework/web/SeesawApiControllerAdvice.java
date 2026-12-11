@@ -1,7 +1,6 @@
 package kr.me.seesaw.framework.web;
 
 import kr.me.seesaw.api.site.SiteNotEmptyException;
-import kr.me.seesaw.api.media.InvalidMediaException;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.ConstraintViolationException;
@@ -86,13 +85,6 @@ public class SeesawApiControllerAdvice extends ResponseEntityExceptionHandler {
         String message = messageSource.getMessage("error.site.not.empty");
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("message", message));
-    }
-
-    @ExceptionHandler(InvalidMediaException.class)
-    public ResponseEntity<Map<String, String>> handleInvalidMediaException(InvalidMediaException ex) {
-        logger.warn(ex.getMessage());
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(Map.of("message", ex.getMessage()));
     }
 
     @ExceptionHandler(RoleMappingAdminRemovalNotAllowedException.class)
