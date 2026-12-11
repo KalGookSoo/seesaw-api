@@ -37,6 +37,7 @@ public class DefaultCategoryService implements CategoryService {
     @Override
     public CategoryResponse createCategory(CreateCategoryRequest command) {
         logger.info("카테고리 생성: command={}", command);
+        requireAvailableType(command.getType());
         Category category = new Category();
         category.setName(command.getName());
         category.setDescription(command.getDescription());
@@ -126,6 +127,13 @@ public class DefaultCategoryService implements CategoryService {
         category.setSequence(command.sequence());
         categoryRepository.flush();
         return new CategoryResponse(category);
+    }
+
+    /** 상점(STORE)은 아직 구현하지 않아 새로 만들 수 없다. */
+    private static void requireAvailableType(CategoryType type) {
+        if (type == CategoryType.STORE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "상점 유형은 아직 준비 중이라 만들 수 없습니다.");
+        }
     }
 
     /** 카테고리 유형은 만들 때만 정한다. 수정 요청의 유형이 다르면 거절한다. */

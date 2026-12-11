@@ -163,6 +163,15 @@ class DefaultCategoryServiceTest {
     }
 
     @Test
+    @DisplayName("상점 유형은 준비 중이라 새로 만들 수 없습니다.")
+    void createShouldRejectStoreType() {
+        CreateCategoryRequest command = CreateCategoryRequest.builder()
+                .name("상점").type(CategoryType.STORE).siteExposedOrder(0).sequence(1).siteId(siteId1).build();
+        org.springframework.web.server.ResponseStatusException error = assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> categoryService.createCategory(command));
+        assertEquals(400, error.getStatusCode().value());
+    }
+
+    @Test
     @DisplayName("카테고리를 삭제하면 더 이상 조회되지 않습니다.")
     void deleteCategoryShouldRemoveEntity() {
         // given
