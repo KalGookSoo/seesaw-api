@@ -46,7 +46,6 @@ import java.nio.file.Path;
         kr.me.seesaw.core.domain.notification.persistence.NotificationPreferenceRepositoryImpl.class,
         kr.me.seesaw.core.domain.notification.persistence.NotificationSubscriptionRepositoryImpl.class,
         kr.me.seesaw.core.domain.notification.persistence.WebPushSubscriptionRepositoryImpl.class,
-        kr.me.seesaw.core.domain.staticpage.persistence.StaticPageRepositoryImpl.class,
         LocalFileManager.class,
         AnonymousPrincipalProvider.class
 })

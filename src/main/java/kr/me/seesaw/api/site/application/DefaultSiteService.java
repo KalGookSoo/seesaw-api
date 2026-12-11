@@ -25,7 +25,6 @@ import kr.me.seesaw.api.site.dto.SiteResponse;
 import kr.me.seesaw.core.domain.attachment.AttachmentRepository;
 import kr.me.seesaw.core.domain.site.SiteRepository;
 import kr.me.seesaw.core.domain.user.UserRepository;
-import kr.me.seesaw.core.domain.staticpage.StaticPageRepository;
 import kr.me.seesaw.core.domain.systemadministrator.SystemAdministratorRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -61,7 +60,6 @@ public class DefaultSiteService implements SiteService {
     private final NotificationPreferenceRepository notificationPreferenceRepository;
     private final NotificationSubscriptionRepository notificationSubscriptionRepository;
     private final WebPushSubscriptionRepository webPushSubscriptionRepository;
-    private final StaticPageRepository staticPageRepository;
 
     private final AttachmentRepository attachmentRepository;
 
@@ -310,7 +308,6 @@ public class DefaultSiteService implements SiteService {
         notificationSubscriptionRepository.deleteAllBySiteId(id);
         webPushSubscriptionRepository.deleteAllBySiteId(id);
         roleMappingRepository.deleteAllBySiteId(id);
-        staticPageRepository.deleteAllBySiteId(id);
         siteRepository.deleteById(id);
     }
 
