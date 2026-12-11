@@ -36,14 +36,25 @@ final class ArticleHtmlSanitizer {
             Map.entry("width", Pattern.compile(LENGTH))
     );
 
+    /** 정적 컨텐츠 블록 설정(data-*)과 편집기 체크 목록 속성. */
+    private static final String[] DATA_ATTRIBUTES = {
+            "data-block", "data-layout", "data-columns", "data-viewer", "data-style", "data-size", "data-variant",
+            "data-effect", "data-interval", "data-autoplay", "data-youtube", "data-address", "data-zoom",
+            "data-action", "data-category-id", "data-type", "data-checked"
+    };
+    private static final Pattern BLOCK_CLASS = Pattern.compile("ss-[a-z0-9-]{1,40}");
+    private static final Pattern YOUTUBE_ID = Pattern.compile("[A-Za-z0-9_-]{11}");
+
     private ArticleHtmlSanitizer() {
     }
 
     static String clean(String html) {
         Safelist safelist = Safelist.relaxed().preserveRelativeLinks(true)
-                .addTags("video")
+                .addTags("video", "hr", "s", "figure", "figcaption")
                 .addAttributes("video", "src", "controls", "aria-label")
-                .addAttributes(":all", "style");
+                .addAttributes(":all", "style", "class")
+                .addAttributes(":all", DATA_ATTRIBUTES)
+                .addProtocols("a", "href", "tel", "sms");
         Document document = Jsoup.parseBodyFragment(Jsoup.clean(html, "http://localhost", safelist));
         for (Element element : document.select("[style]")) {
             StringBuilder safeStyle = new StringBuilder();
@@ -61,6 +72,26 @@ final class ArticleHtmlSanitizer {
             if (safeStyle.isEmpty()) element.removeAttr("style");
             else element.attr("style", safeStyle.toString());
         }
+        cleanBlockAttributes(document);
         return document.body().html();
+    }
+
+    /** class는 블록용 ss-* 이름만, data-*는 짧은 값만 남긴다. */
+    private static void cleanBlockAttributes(Document document) {
+        for (Element element : document.select("[class]")) {
+            String classes = java.util.Arrays.stream(element.attr("class").trim().split("\\s+"))
+                    .filter(name -> BLOCK_CLASS.matcher(name).matches())
+                    .distinct()
+                    .collect(java.util.stream.Collectors.joining(" "));
+            if (classes.isEmpty()) element.removeAttr("class");
+            else element.attr("class", classes);
+        }
+        for (String name : DATA_ATTRIBUTES) {
+            for (Element element : document.select("[" + name + "]")) {
+                String value = element.attr(name);
+                boolean invalid = value.length() > 200 || ("data-youtube".equals(name) && !YOUTUBE_ID.matcher(value).matches());
+                if (invalid) element.removeAttr(name);
+            }
+        }
     }
 }
