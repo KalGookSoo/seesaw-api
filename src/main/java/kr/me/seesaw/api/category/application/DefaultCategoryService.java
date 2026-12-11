@@ -14,7 +14,10 @@ import kr.me.seesaw.core.domain.category.CategoryRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import kr.me.seesaw.core.domain.category.CategoryType;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -83,9 +86,9 @@ public class DefaultCategoryService implements CategoryService {
     public CategoryResponse updateCategory(String id, UpdateCategoryRequest command) {
         logger.info("카테고리 수정: id={}, command={}", id, command);
         Category category = categoryRepository.getReferenceById(id);
+        requireSameType(category, command.getType());
         category.setName(command.getName());
         category.setDescription(command.getDescription());
-        category.setType(command.getType());
         category.setSiteExposed(command.isSiteExposed());
         category.setSiteExposedOrder(command.getSiteExposedOrder());
         category.setExposed(command.isExposed());
@@ -114,15 +117,22 @@ public class DefaultCategoryService implements CategoryService {
         Category category = categoryRepository.findById(categoryId)
                 .filter(found -> siteId.equals(found.getSite().getId()))
                 .orElseThrow(() -> new NoSuchElementException("해당 사이트의 카테고리를 찾을 수 없습니다."));
+        requireSameType(category, command.type());
         category.setName(command.name());
         category.setDescription(command.description());
-        category.setType(command.type());
         category.setSiteExposed(command.siteExposed());
         category.setSiteExposedOrder(command.siteExposedOrder());
         category.setExposed(command.exposed());
         category.setSequence(command.sequence());
         categoryRepository.flush();
         return new CategoryResponse(category);
+    }
+
+    /** 카테고리 유형은 만들 때만 정한다. 수정 요청의 유형이 다르면 거절한다. */
+    private static void requireSameType(Category category, CategoryType type) {
+        if (type != null && type != category.getType()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "카테고리 유형은 만든 뒤 바꿀 수 없습니다.");
+        }
     }
 
     @Override

@@ -122,7 +122,7 @@ class DefaultCategoryServiceTest {
         UpdateCategoryRequest command = UpdateCategoryRequest.builder()
                 .name("게시판B-수정")
                 .description("설명-수정")
-                .type(CategoryType.BOARD)
+                .type(CategoryType.NONE)
                 .siteExposed(true)
                 .siteExposedOrder(3)
                 .exposed(true)
@@ -137,11 +137,29 @@ class DefaultCategoryServiceTest {
         // then
         assertEquals("게시판B-수정", updated.getName());
         assertEquals("설명-수정", updated.getDescription());
-        assertEquals(CategoryType.BOARD, updated.getType());
+        assertEquals(CategoryType.NONE, updated.getType());
         assertTrue(updated.isSiteExposed());
         assertEquals(3, updated.getSiteExposedOrder());
         assertTrue(updated.isExposed());
         assertEquals(5, updated.getSequence());
+    }
+
+    @Test
+    @DisplayName("카테고리 유형은 만든 뒤 바꿀 수 없습니다.")
+    void updateShouldRejectTypeChange() {
+        CategoryResponse saved = categoryService.createCategory(createCommand(siteId1, "메뉴", 0, 1));
+        entityManager.flush();
+        entityManager.clear();
+
+        UpdateCategoryRequest command = UpdateCategoryRequest.builder()
+                .name("메뉴").type(CategoryType.BOARD).siteExposedOrder(0).sequence(1).siteId(siteId1).build();
+        org.springframework.web.server.ResponseStatusException error = assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> categoryService.updateCategory(saved.getId(), command));
+        assertEquals(400, error.getStatusCode().value());
+
+        kr.me.seesaw.api.category.dto.UpdateBackofficeCategoryRequest backoffice = new kr.me.seesaw.api.category.dto.UpdateBackofficeCategoryRequest("메뉴", null, CategoryType.STATIC_CONTENT, false, 0, true, 1);
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> categoryService.updateBackofficeCategory(siteId1, saved.getId(), backoffice));
+        entityManager.clear();
+        assertEquals(CategoryType.NONE, categoryRepository.findById(saved.getId()).orElseThrow().getType());
     }
 
     @Test
