@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import kr.me.seesaw.api.article.ArticleQueryService;
 import kr.me.seesaw.api.attachment.AttachmentService;
 import kr.me.seesaw.api.attachment.dto.AttachmentResponse;
+import kr.me.seesaw.core.domain.helpdesk.HelpdeskTicketRepository;
 import kr.me.seesaw.core.support.file.FileManager;
 import kr.me.seesaw.core.support.pattern.PatternMatcher;
 import lombok.RequiredArgsConstructor;
@@ -42,12 +43,17 @@ public class AttachmentController {
 
     private final FileManager fileManager;
 
+    private final HelpdeskTicketRepository helpdeskTicketRepository;
+
     @GetMapping("/{id}/download")
     public void getAttachment(
             @PathVariable("id") @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String id,
             HttpServletResponse response
     ) throws IOException {
         AttachmentResponse attachment = attachmentService.getAttachmentById(id);
+        if (helpdeskTicketRepository.findById(attachment.getReferenceId()).isPresent()) {
+            throw new NoSuchElementException("문의·신고 첨부파일은 백오피스에서만 조회합니다. id: " + id);
+        }
         String fileName = attachment.getOriginalName();
         ByteArrayInputStream inputStream = fileManager.read(attachmentService.getAbsolutePath(attachment.getPathName(), attachment.getName()));
 

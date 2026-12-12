@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /** 게시글 본문의 HTML과 인라인 스타일을 제한한다. */
-final class ArticleHtmlSanitizer {
+public final class ArticleHtmlSanitizer {
 
     private static final String LENGTH = "(?:0|[0-9]{1,3}(?:\\.[0-9]+)?(?:px|pt)|[0-9](?:\\.[0-9]+)?(?:em|rem)|(?:100|[0-9]{1,2})(?:\\.[0-9]+)?%)";
     private static final String COLOR = "(?:#[0-9a-fA-F]{3,8}|[a-zA-Z]{1,20}|rgba?\\([0-9.,%\\s]+\\))";
@@ -48,7 +48,7 @@ final class ArticleHtmlSanitizer {
     private ArticleHtmlSanitizer() {
     }
 
-    static String clean(String html) {
+    public static String clean(String html) {
         Safelist safelist = Safelist.relaxed().preserveRelativeLinks(true)
                 .addTags("video", "hr", "s", "figure", "figcaption")
                 .addAttributes("video", "src", "controls", "aria-label")
