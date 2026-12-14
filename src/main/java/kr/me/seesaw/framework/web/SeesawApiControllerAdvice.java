@@ -1,6 +1,7 @@
 package kr.me.seesaw.framework.web;
 
 import kr.me.seesaw.api.helpdesk.application.TooManyInquiriesException;
+import kr.me.seesaw.api.category.CategoryNotEmptyException;
 import kr.me.seesaw.api.site.SiteNotEmptyException;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.persistence.EntityNotFoundException;
@@ -84,6 +85,14 @@ public class SeesawApiControllerAdvice extends ResponseEntityExceptionHandler {
     public ResponseEntity<Map<String, String>> handleSiteNotEmptyException(SiteNotEmptyException ex) {
         logger.warn(ex.getMessage());
         String message = messageSource.getMessage("error.site.not.empty");
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("message", message));
+    }
+
+    @ExceptionHandler(CategoryNotEmptyException.class)
+    public ResponseEntity<Map<String, String>> handleCategoryNotEmptyException(CategoryNotEmptyException ex) {
+        logger.warn(ex.getMessage());
+        String message = messageSource.getMessage("error.category.not.empty");
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("message", message));
     }

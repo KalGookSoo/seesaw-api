@@ -1,5 +1,6 @@
 package kr.me.seesaw.api.category.application;
 
+import kr.me.seesaw.api.category.CategoryNotEmptyException;
 import kr.me.seesaw.api.category.CategoryService;
 import kr.me.seesaw.api.category.dto.CreateCategoryRequest;
 import kr.me.seesaw.api.category.dto.MoveCategoryRequest;
@@ -10,7 +11,9 @@ import kr.me.seesaw.core.support.hierarchy.HierarchicalFactory;
 import kr.me.seesaw.core.domain.category.Category;
 import kr.me.seesaw.core.domain.site.Site;
 import kr.me.seesaw.api.category.dto.CategoryResponse;
+import kr.me.seesaw.core.domain.category.CategoryAuthorityRepository;
 import kr.me.seesaw.core.domain.category.CategoryRepository;
+import kr.me.seesaw.core.domain.notification.NotificationSubscriptionRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,6 +36,10 @@ public class DefaultCategoryService implements CategoryService {
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     private final CategoryRepository categoryRepository;
+
+    private final CategoryAuthorityRepository categoryAuthorityRepository;
+
+    private final NotificationSubscriptionRepository notificationSubscriptionRepository;
 
     @Override
     public CategoryResponse createCategory(CreateCategoryRequest command) {
@@ -146,6 +153,15 @@ public class DefaultCategoryService implements CategoryService {
     @Override
     public void deleteCategoryById(String id) {
         logger.info("카테고리 삭제: id={}", id);
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("해당 카테고리가 존재하지 않습니다. id: " + id));
+        // 게시글과 하위 카테고리는 운영자가 먼저 지워야 한다
+        if (!category.getArticles().isEmpty() || !category.getChildren().isEmpty()) {
+            throw new CategoryNotEmptyException(id);
+        }
+        // 저작물이 아닌 권한 설정·알림 구독은 함께 정리한다
+        categoryAuthorityRepository.deleteAll(categoryAuthorityRepository.findByCategoryId(id));
+        notificationSubscriptionRepository.deleteAllByCategoryId(id);
         categoryRepository.deleteById(id);
     }
 

@@ -5,7 +5,13 @@ import kr.me.seesaw.api.category.dto.CategoryResponse;
 import kr.me.seesaw.api.category.dto.CreateCategoryRequest;
 import kr.me.seesaw.api.category.dto.MoveCategoryRequest;
 import kr.me.seesaw.api.category.dto.UpdateCategoryRequest;
+import kr.me.seesaw.api.category.CategoryNotEmptyException;
+import kr.me.seesaw.core.domain.article.Article;
 import kr.me.seesaw.core.domain.category.Category;
+import kr.me.seesaw.core.domain.category.CategoryAuthorityRepository;
+import kr.me.seesaw.core.domain.category.persistence.CategoryAuthorityRepositoryImpl;
+import kr.me.seesaw.core.domain.notification.NotificationSubscriptionRepository;
+import kr.me.seesaw.core.domain.notification.persistence.NotificationSubscriptionRepositoryImpl;
 import kr.me.seesaw.core.domain.category.CategoryRepository;
 import kr.me.seesaw.core.domain.category.CategoryType;
 import kr.me.seesaw.core.domain.category.persistence.CategoryRepositoryImpl;
@@ -32,7 +38,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @ActiveProfiles({"test"})
 @DataJpaTest
-@Import({TestDataInitializerConfig.class, CategoryRepositoryImpl.class, SiteRepositoryImpl.class})
+@Import({TestDataInitializerConfig.class, CategoryRepositoryImpl.class, SiteRepositoryImpl.class,
+        CategoryAuthorityRepositoryImpl.class, NotificationSubscriptionRepositoryImpl.class})
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
 class DefaultCategoryServiceTest {
 
@@ -42,21 +49,28 @@ class DefaultCategoryServiceTest {
 
     private final SiteRepository siteRepository;
 
+    private final CategoryAuthorityRepository categoryAuthorityRepository;
+
+    private final NotificationSubscriptionRepository notificationSubscriptionRepository;
+
     private CategoryService categoryService;
 
     private String siteId1;
 
     private String siteId2;
 
-    public DefaultCategoryServiceTest(TestEntityManager entityManager, CategoryRepository categoryRepository, SiteRepository siteRepository) {
+    public DefaultCategoryServiceTest(TestEntityManager entityManager, CategoryRepository categoryRepository, SiteRepository siteRepository,
+                                      CategoryAuthorityRepository categoryAuthorityRepository, NotificationSubscriptionRepository notificationSubscriptionRepository) {
         this.entityManager = entityManager;
         this.categoryRepository = categoryRepository;
         this.siteRepository = siteRepository;
+        this.categoryAuthorityRepository = categoryAuthorityRepository;
+        this.notificationSubscriptionRepository = notificationSubscriptionRepository;
     }
 
     @BeforeEach
     void setup() {
-        categoryService = new DefaultCategoryService(categoryRepository);
+        categoryService = new DefaultCategoryService(categoryRepository, categoryAuthorityRepository, notificationSubscriptionRepository);
 
         // 테스트 데이터 시더(@Import)로 생성된 사이트를 조회하여 사용
         Site s1 = siteRepository.findByDomainName("test1.local").orElseThrow();
@@ -184,6 +198,44 @@ class DefaultCategoryServiceTest {
 
         // then
         assertThrows(NoSuchElementException.class, () -> categoryService.getCategoryById(saved.getId()));
+    }
+
+    @Test
+    @DisplayName("게시글이 남아 있는 카테고리는 삭제할 수 없습니다.")
+    void deleteCategoryWithArticlesShouldBeRejected() {
+        // given
+        CategoryResponse saved = categoryService.createCategory(createCommand(siteId1, "게시글있음", 0, 2));
+        Article article = new Article();
+        article.setCategory(categoryRepository.getReferenceById(saved.getId()));
+        article.setTitle("남은 글");
+        article.setContent("본문");
+        entityManager.persist(article);
+        entityManager.flush();
+        entityManager.clear();
+
+        // when & then
+        assertThrows(CategoryNotEmptyException.class, () -> categoryService.deleteCategoryById(saved.getId()));
+    }
+
+    @Test
+    @DisplayName("하위 카테고리가 남아 있는 카테고리는 삭제할 수 없습니다.")
+    void deleteCategoryWithChildrenShouldBeRejected() {
+        // given
+        CategoryResponse parent = categoryService.createCategory(createCommand(siteId1, "부모", 0, 2));
+        categoryService.createCategory(CreateCategoryRequest.builder()
+                .name("자식")
+                .siteExposedOrder(0)
+                .type(CategoryType.NONE)
+                .exposed(true)
+                .sequence(0)
+                .siteId(siteId1)
+                .parentId(parent.getId())
+                .build());
+        entityManager.flush();
+        entityManager.clear();
+
+        // when & then
+        assertThrows(CategoryNotEmptyException.class, () -> categoryService.deleteCategoryById(parent.getId()));
     }
 
     @Test
