@@ -155,9 +155,10 @@ class SiteRoleBoundaryApiTest {
 
         assertThat(allowedWith(managerWeb, multipart("/api/sites/{id}", a.getId()).param("name", a.getName()).param("domainName", a.getDomainName()).param("searchEngineExposed", "false").param("imageExposed", "false"))).as("웹 토큰 사이트 수정").isFalse();
         assertThat(allowedWith(managerWeb, delete("/api/sites/{id}", a.getId()))).as("웹 토큰 사이트 삭제").isFalse();
-        assertThat(allowedWith(managerWeb, delete("/api/categories/{id}", category.getId()))).as("웹 토큰 카테고리 삭제").isFalse();
-        assertThat(allowedWith(managerWeb, put("/api/categories/{id}/move", category.getId()))).as("웹 토큰 카테고리 이동").isFalse();
-        assertThat(allowedWith(manager, delete("/api/categories/{id}", category.getId()))).as("백오피스 토큰 카테고리 삭제").isTrue();
+        assertThat(allowedWith(managerWeb, delete("/api/categories/{id}", category.getId()))).as("웹 경로 카테고리 삭제 없음").isFalse();
+        assertThat(allowedWith(manager, delete("/api/categories/{id}", category.getId()))).as("백오피스 토큰도 웹 경로로는 삭제 불가").isFalse();
+        assertThat(allowedWith(managerWeb, delete("/api/backoffice/sites/{siteId}/categories/{id}", a.getId(), category.getId()))).as("웹 토큰 카테고리 삭제").isFalse();
+        assertThat(allowedWith(manager, delete("/api/backoffice/sites/{siteId}/categories/{id}", a.getId(), category.getId()))).as("백오피스 토큰 카테고리 삭제").isTrue();
     }
 
     @Test
