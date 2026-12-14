@@ -239,6 +239,18 @@ class DefaultCategoryServiceTest {
     }
 
     @Test
+    @DisplayName("다른 사이트의 카테고리는 백오피스에서 삭제할 수 없습니다.")
+    void deleteBackofficeCategoryOfOtherSiteShouldBeRejected() {
+        // given
+        CategoryResponse saved = categoryService.createCategory(createCommand(siteId1, "다른사이트", 0, 2));
+        entityManager.flush();
+
+        // when & then
+        assertThrows(NoSuchElementException.class, () -> categoryService.deleteBackofficeCategory(siteId2, saved.getId()));
+        assertDoesNotThrow(() -> categoryService.getCategoryById(saved.getId()));
+    }
+
+    @Test
     @DisplayName("사이트 ID로 카테고리 목록을 조회하면 시퀀스 오름차순과 계층 구조가 적용됩니다.")
     void getCategoriesBySiteIdShouldReturnHierarchicalSortedList() {
         // given: 부모-자식 관계를 만들기 위해 먼저 부모 저장 후 자식의 parentId를 직접 세팅

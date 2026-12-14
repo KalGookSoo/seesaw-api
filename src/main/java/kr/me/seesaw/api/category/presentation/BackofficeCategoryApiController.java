@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -59,6 +60,16 @@ public class BackofficeCategoryApiController {
             @PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String categoryId,
             @Valid @RequestBody UpdateBackofficeCategoryRequest request) {
         return ResponseEntity.ok(Map.of("category", categoryService.updateBackofficeCategory(siteId, categoryId, request)));
+    }
+
+    @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and @siteAuthorizationService.hasManagerRoleForCategory(#categoryId)")
+    @Operation(summary = "백오피스 카테고리 삭제", description = "게시글이나 하위 카테고리가 남아 있으면 409로 거절합니다.")
+    @DeleteMapping("/{categoryId}")
+    public ResponseEntity<Void> deleteCategory(
+            @PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String siteId,
+            @PathVariable @NotBlank @Pattern(regexp = PatternMatcher.UUID_V4) String categoryId) {
+        categoryService.deleteBackofficeCategory(siteId, categoryId);
+        return ResponseEntity.noContent().build();
     }
 
     @PreAuthorize("hasAuthority('TOKEN_PURPOSE_BACKOFFICE') and @siteAuthorizationService.hasManagerRoleForCategory(#categoryId)")

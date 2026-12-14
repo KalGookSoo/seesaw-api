@@ -23,6 +23,9 @@ public interface CategoryService {
 
     void deleteCategoryById(String id);
 
+    /** 사이트에 속한 카테고리만 삭제한다. 게시글이나 하위 카테고리가 남아 있으면 거절한다. */
+    void deleteBackofficeCategory(String siteId, String categoryId);
+
     List<CategoryResponse> getCategoriesBySiteId(String siteId);
 
     List<CategoryResponse> getAllCategoriesBySiteId(String siteId);

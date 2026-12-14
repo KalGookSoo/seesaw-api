@@ -151,6 +151,14 @@ public class DefaultCategoryService implements CategoryService {
     }
 
     @Override
+    public void deleteBackofficeCategory(String siteId, String categoryId) {
+        categoryRepository.findById(categoryId)
+                .filter(found -> siteId.equals(found.getSite().getId()))
+                .orElseThrow(() -> new NoSuchElementException("해당 사이트의 카테고리를 찾을 수 없습니다."));
+        deleteCategoryById(categoryId);
+    }
+
+    @Override
     public void deleteCategoryById(String id) {
         logger.info("카테고리 삭제: id={}", id);
         Category category = categoryRepository.findById(id)
