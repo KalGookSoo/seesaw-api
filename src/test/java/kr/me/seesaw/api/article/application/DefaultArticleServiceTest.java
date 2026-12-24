@@ -9,6 +9,7 @@ import kr.me.seesaw.core.domain.attachment.AttachmentRepository;
 import kr.me.seesaw.core.domain.category.CategoryRepository;
 import kr.me.seesaw.core.domain.reply.ReplyRepository;
 import kr.me.seesaw.core.domain.view.ViewRepository;
+import kr.me.seesaw.core.domain.vote.VoteRepository;
 import kr.me.seesaw.core.support.audit.IpAddressExtractor;
 import kr.me.seesaw.core.support.authentication.PrincipalProvider;
 import kr.me.seesaw.core.support.file.FileManager;
@@ -30,7 +31,7 @@ class DefaultArticleServiceTest {
     private final ArticleReadAccessService articleReadAccessService = mock(ArticleReadAccessService.class);
     private final DefaultArticleService service = new DefaultArticleService(mock(SeesawApiProperties.class), mock(ArticleRepository.class),
             articleQueryRepository, mock(CategoryRepository.class), mock(ReplyRepository.class), mock(ViewRepository.class),
-            mock(AttachmentRepository.class), mock(FileManager.class), mock(PrincipalProvider.class), mock(IpAddressExtractor.class),
+            mock(VoteRepository.class), mock(AttachmentRepository.class), mock(FileManager.class), mock(PrincipalProvider.class), mock(IpAddressExtractor.class),
             articleReadAccessService, mock(ApplicationEventPublisher.class));
     private final LocalDateTime createdDate = LocalDateTime.of(2026, 12, 10, 12, 0);
     private final SearchArticlesRequest search = new SearchArticlesRequest();

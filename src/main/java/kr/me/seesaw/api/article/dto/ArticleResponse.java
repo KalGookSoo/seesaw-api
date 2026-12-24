@@ -116,6 +116,18 @@ public final class ArticleResponse extends AbstractHierarchicalResponse<ArticleR
         this.views.add(view);
     }
 
+    public void joinVotes(List<VoteResponse> votes) {
+        votes.stream().filter(this::isVoteForArticle).forEach(this::addVote);
+    }
+
+    private boolean isVoteForArticle(VoteResponse vote) {
+        return getId().equals(vote.getReferenceId());
+    }
+
+    private void addVote(VoteResponse vote) {
+        this.votes.add(vote);
+    }
+
     public String getPlainContent() {
         return Jsoup.parse(content).text();
     }

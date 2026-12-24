@@ -8,6 +8,7 @@ import kr.me.seesaw.api.article.event.ArticleViewedEvent;
 import kr.me.seesaw.api.attachment.dto.AttachmentResponse;
 import kr.me.seesaw.api.reply.dto.ReplyResponse;
 import kr.me.seesaw.api.view.dto.ViewResponse;
+import kr.me.seesaw.api.vote.dto.VoteResponse;
 import kr.me.seesaw.core.domain.BaseEntity;
 import kr.me.seesaw.core.domain.article.Article;
 import kr.me.seesaw.core.domain.article.ArticleQueryRepository;
@@ -21,6 +22,7 @@ import kr.me.seesaw.core.domain.reply.Reply;
 import kr.me.seesaw.core.domain.reply.ReplyRepository;
 import kr.me.seesaw.core.domain.view.View;
 import kr.me.seesaw.core.domain.view.ViewRepository;
+import kr.me.seesaw.core.domain.vote.VoteRepository;
 import kr.me.seesaw.core.support.audit.IpAddressExtractor;
 import kr.me.seesaw.core.support.authentication.PrincipalProvider;
 import kr.me.seesaw.core.support.file.FileManager;
@@ -66,6 +68,8 @@ public class DefaultArticleService implements ArticleService, ArticleQueryServic
     private final ReplyRepository replyRepository;
 
     private final ViewRepository viewRepository;
+
+    private final VoteRepository voteRepository;
 
     private final AttachmentRepository attachmentRepository;
 
@@ -467,6 +471,13 @@ public class DefaultArticleService implements ArticleService, ArticleQueryServic
                 .map(AttachmentResponse::new)
                 .toList();
         articles.forEach(article -> article.joinAttachments(attachments));
+
+        List<VoteResponse> votes = voteRepository.findAllByReferenceIdInAndApproved(articleIds, true)
+                .stream()
+                .sorted(Comparator.comparing(BaseEntity::getCreatedDate))
+                .map(VoteResponse::new)
+                .toList();
+        articles.forEach(article -> article.joinVotes(votes));
     }
 
     @Nullable

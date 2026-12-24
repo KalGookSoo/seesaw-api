@@ -11,6 +11,7 @@ import kr.me.seesaw.core.domain.role.Role;
 import kr.me.seesaw.core.domain.role.RoleName;
 import kr.me.seesaw.core.domain.site.Site;
 import kr.me.seesaw.core.domain.user.User;
+import kr.me.seesaw.core.domain.vote.Vote;
 import kr.me.seesaw.framework.TestDataInitializerConfig;
 import kr.me.seesaw.framework.security.JwtTokenProvider;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,6 +30,7 @@ import java.util.List;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -120,6 +122,29 @@ class ArticleReadApiTest {
         mvc.perform(auth(get("/api/articles/{id}", mineId), otherToken)).andExpect(status().isForbidden());
         mvc.perform(auth(get("/api/articles/{id}", mineId), managerToken)).andExpect(status().isOk());
         mvc.perform(auth(get("/api/articles?categoryId=" + categoryId), ownerToken)).andExpect(jsonPath("$.content[*].id", contains(mineId)));
+    }
+
+    @Test
+    void 목록과_고정_글에_승인된_좋아요만_글별로_붙는다() throws Exception {
+        vote(mineId, "manager", true);
+        vote(mineId, "another-member", true);
+        vote(mineId, "site2-member", false);
+        em.clear();
+
+        String mineVotes = "[?(@.id=='" + mineId + "')].votes[*]";
+        String othersVotes = "[?(@.id=='" + othersId + "')].votes[*]";
+        mvc.perform(auth(get("/api/articles?categoryId=" + categoryId), managerToken)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content" + mineVotes, hasSize(2)))
+                .andExpect(jsonPath("$.content" + othersVotes, empty()));
+        mvc.perform(auth(get("/api/articles/fixed?categoryId=" + categoryId), managerToken)).andExpect(status().isOk())
+                .andExpect(jsonPath("$" + mineVotes, hasSize(2)))
+                .andExpect(jsonPath("$" + othersVotes, empty()));
+    }
+
+    private void vote(String referenceId, String author, boolean approved) {
+        Vote vote = new Vote(); vote.setReferenceId(referenceId); vote.setApproved(approved); em.persist(vote); em.flush();
+        em.createNativeQuery("update tb_vote set created_by = :author where id = :id")
+                .setParameter("author", author).setParameter("id", vote.getId()).executeUpdate();
     }
 
     private User member(String username, Site site, Role role) {
