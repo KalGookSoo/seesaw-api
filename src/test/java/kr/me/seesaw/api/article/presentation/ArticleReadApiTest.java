@@ -141,6 +141,17 @@ class ArticleReadApiTest {
                 .andExpect(jsonPath("$" + othersVotes, empty()));
     }
 
+    @Test
+    void 목록_응답_본문에_감사_필드_IP를_넣지_않는다() throws Exception {
+        vote(mineId, "manager", true);
+        em.clear();
+
+        mvc.perform(auth(get("/api/articles?categoryId=" + categoryId), managerToken)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].createdBy", hasSize(2)))
+                .andExpect(jsonPath("$..createdIp", empty()))
+                .andExpect(jsonPath("$..lastModifiedIp", empty()));
+    }
+
     private void vote(String referenceId, String author, boolean approved) {
         Vote vote = new Vote(); vote.setReferenceId(referenceId); vote.setApproved(approved); em.persist(vote); em.flush();
         em.createNativeQuery("update tb_vote set created_by = :author where id = :id")
